@@ -29,22 +29,11 @@ if (!body.data) {
         }
     } else if (url.includes("resource/show/tab/v2")) {
         console.log('tab修改');
-        // 首页顶部频道：仅保留推荐、热门、国创
+        // 首页顶部频道：仅保留推荐、热门
         if (Array.isArray(body.data.tab)) {
-            const tabs = body.data.tab;
-            let guochuang = tabs.find(item => item && item.name === '国创');
-            if (!guochuang) {
-                guochuang = tabs.find(item => item && item.name === '追番');
-                if (guochuang) {
-                    guochuang.name = '国创';
-                    guochuang.tab_id = 'guochuang';
-                    guochuang.uri = 'bilibili://pgc/domestic';
-                }
-            }
-            const keepTabs = new Set(['推荐', '热门', '国创']);
-            body.data.tab = tabs.filter(item => item && keepTabs.has(item.name));
+            body.data.tab = body.data.tab.filter(item => item && ['推荐', '热门'].includes(item.name));
             fixPos(body.data.tab);
-            console.log('首页频道精简：保留推荐、热门、国创');
+            console.log('首页频道精简：保留推荐、热门');
         } else {
             console.log('首页频道未修改：data.tab不存在');
         }
