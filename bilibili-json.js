@@ -70,14 +70,14 @@ if (!body.data) {
         }
     } else if (url.includes("x/v2/search/square")) {
         console.log('搜索页热搜/搜索发现精简');
-        if (Array.isArray(body.data.items)) {
-            const before = body.data.items.length;
-            body.data.items = body.data.items.filter(item =>
-                !item || !['trending', 'recommend'].includes(item.type)
+        if (Array.isArray(body.data)) {
+            const before = body.data.length;
+            body.data = body.data.filter(module =>
+                !module || !['trending', 'recommend'].includes(module.type)
             );
-            console.log(`搜索页模块精简：移除${before - body.data.items.length}项，保留搜索历史及未知模块`);
+            console.log(`搜索页模块精简：移除${before - body.data.length}项，保留搜索历史及未知模块`);
         } else {
-            console.log('搜索页未修改：data.items不存在');
+            console.log('搜索页未修改：data不是数组');
         }
     } else if (url.includes("x/v2/feed/index")) {
         console.log('推荐页');
