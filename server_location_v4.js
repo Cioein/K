@@ -13,17 +13,17 @@ if (!$response || $response.statusCode != 200 || !$response.body) {
     var isp = obj.isp || obj.org || obj.as || "未知服务商";
 
     if (isp === obj.as) {
-      isp = isp.replace(/^AS\\d+\\s+/i, "");
+      isp = isp.replace(/^AS\d+\s+/i, "");
     }
 
     var short = isp;
-    var suffix = /[,\\s]+(Corporation|Incorporated|Inc\\.?|Corp\\.?|Company|Co\\.?|Ltd\\.?|Limited|LLC|L\\.L\\.C\\.|GmbH|B\\.V\\.|Pte\\.?|S\\.A\\.?|AG|PLC|Holdings?|Group|International|Technologies|Technology|Telecommunications?|Networks?|Communications?)\\.?$/i;
+    var suffix = /[,\s]+(Corporation|Incorporated|Inc\.?|Corp\.?|Company|Co\.?|Ltd\.?|Limited|LLC|L\.L\.C\.|GmbH|B\.V\.|Pte\.?|S\.A\.?|AG|PLC|Holdings?|Group|International|Technologies|Technology|Telecommunications?|Networks?|Communications?)\.?$/i;
 
     while (suffix.test(short)) {
       short = short.replace(suffix, "");
     }
 
-    short = short.replace(/[,\\s]+$/, "") || isp;
+    short = short.replace(/[,\s]+$/, "") || isp;
     if (/^hong kong broadband/i.test(short)) short = "HKBN";
 
     if (short.length > 16) {
@@ -47,7 +47,7 @@ if (!$response || $response.statusCode != 200 || !$response.body) {
     var country = obj.country || "未知地区";
     var city = obj.city || "";
 
-    if (/^[a-zA-Z\\s.\\-]+$/.test(city)) {
+    if (/^[a-zA-Z\s.\-]+$/.test(city)) {
       city = obj.regionName || "";
     }
 
@@ -56,8 +56,8 @@ if (!$response || $response.statusCode != 200 || !$response.body) {
     var subtitle = ip + "｜" + short;
     var description =
       "国家地区：" + place +
-      "\\nIP：" + ip +
-      "\\n服务商：" + isp;
+      "\nIP：" + ip +
+      "\n服务商：" + isp;
 
     $done({
       title: title,
