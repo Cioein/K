@@ -57,4 +57,3 @@ if (!$response || $response.statusCode !== 200 || !$response.body) {
     $done(null);
   }
 }
-}
