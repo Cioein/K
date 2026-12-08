@@ -57,8 +57,8 @@ if (!body.data) {
             $notification.post(notifyTitle, 'tab', "bottom字段错误");
         } else {
             body.data.bottom = body.data.bottom.filter(item => {
-                if (item.name === '发布') {
-                    console.log('去除发布');
+                if (item.name === '发布' || item.name === '关注') {
+                    console.log('去除发布/关注');
                     return false;
                 } else if (item.name === '会员购' || item.tab_id === '会员购Bottom') {
                     console.log('去除会员购');
