@@ -1,59 +1,60 @@
 /*
- * Quantumult X 节点地理位置展示
- * 数据接口：ip-api.com
- * 展示：国家/地区、城市、出口 IP、运营商
+ * Cioein / K - Quantumult X GEO Location Checker
+ * Based on the documented QX geo_location_checker return structure.
+ * Displays country/city, IP, ISP and details.
  */
 
-function safe(value, fallback) {
-  return value === undefined || value === null || value === "" ? fallback : String(value);
+function safe(v, fallback) {
+  return (v === undefined || v === null || v === "") ? fallback : String(v);
 }
 
-function makeFlag(code) {
+function getFlag(code) {
   code = safe(code, "").toUpperCase();
   if (!/^[A-Z]{2}$/.test(code)) return "";
-  if (code === "TW") return "🇨🇳";
-  return String.fromCodePoint(
+  if (code === "TW") return "🇹🇼";
+  return String.fromCharCode(
     127397 + code.charCodeAt(0),
     127397 + code.charCodeAt(1)
   );
-}
-
-function shortenISP(value) {
-  var name = safe(value, "未知运营商").replace(/^AS\d+\s+/i, "");
-  name = name.replace(/\s+(Corporation|Incorporated|Inc\.?|Corp\.?|Company|Co\.?|Ltd\.?|Limited|LLC|GmbH|Pte\.?|PLC)$/i, "");
-  name = name.replace(/[，,\s]+$/, "");
-  if (/^hong kong broadband/i.test(name)) return "HKBN";
-  if (name.length > 18) {
-    var part = name.slice(0, 18);
-    var split = part.lastIndexOf(" ");
-    name = split >= 9 ? part.slice(0, split) : part;
-  }
-  return name || "未知运营商";
 }
 
 if (!$response || $response.statusCode !== 200 || !$response.body) {
   $done(null);
 } else {
   try {
-    var data = JSON.parse($response.body);
-    var ip = safe(data.query, "未知 IP");
-    var country = safe(data.country, "未知地区");
-    var city = safe(data.city, "");
-    var region = safe(data.regionName, "");
+    var obj = JSON.parse($response.body);
+    var ip = safe(obj.query, "IP 未知");
+    var country = safe(obj.country, "未知地区");
+    var city = safe(obj.city, "");
+    var region = safe(obj.regionName, "");
+    var isp = safe(obj.isp, safe(obj.org, "未知运营商"));
+    var org = safe(obj.org, isp);
+    var timezone = safe(obj.timezone, "未知");
+
     var area = city || region;
-    var place = area && area !== country ? country + " " + area : country;
-    var isp = safe(data.isp, safe(data.org, safe(data.as, "未知运营商")));
-    var flag = makeFlag(data.countryCode);
-    var title = (flag ? flag + " " : "") + place;
-    var subtitle = ip + " ｜ " + shortenISP(isp);
-    var description = "国家地区：" + place + "\n出口 IP：" + ip + "\n运营商：" + isp;
+    var title = (getFlag(obj.countryCode) ? getFlag(obj.countryCode) + " " : "") +
+      country + (area ? " " + area : "");
+
+    // Put the IP in subtitle as well as the dedicated ip field,
+    // so it remains visible in QX layouts that do not surface the ip row.
+    var subtitle = ip + " | " + isp;
+
+    var description =
+      "出口 IP：" + ip +
+      "\n国家/地区：" + country +
+      "\n城市：" + (city || "未知") +
+      "\n地区：" + (region || "未知") +
+      "\n运营商：" + isp +
+      "\n网络组织：" + org +
+      "\n时区：" + timezone;
+
     $done({
       title: title,
       subtitle: subtitle,
       ip: ip,
       description: description
     });
-  } catch (error) {
+  } catch (e) {
     $done(null);
   }
 }
