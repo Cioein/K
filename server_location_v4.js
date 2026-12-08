@@ -1,52 +1,63 @@
 /*
  * Cioein / K - Quantumult X GEO Location Checker
- * Based on the documented QX geo_location_checker return structure.
- * Displays country/city, IP, ISP and details.
+ * API: ip-api.com
+ * Output fields: title, subtitle, ip, description
  */
 
-function safe(v, fallback) {
-  return (v === undefined || v === null || v === "") ? fallback : String(v);
-}
-
-function getFlag(code) {
-  code = safe(code, "").toUpperCase();
-  if (!/^[A-Z]{2}$/.test(code)) return "";
-  if (code === "TW") return "🇹🇼";
-  return String.fromCharCode(
-    127397 + code.charCodeAt(0),
-    127397 + code.charCodeAt(1)
-  );
-}
-
-if (!$response || $response.statusCode !== 200 || !$response.body) {
+if (!$response || $response.statusCode != 200 || !$response.body) {
   $done(null);
 } else {
   try {
     var obj = JSON.parse($response.body);
-    var ip = safe(obj.query, "IP 未知");
-    var country = safe(obj.country, "未知地区");
-    var city = safe(obj.city, "");
-    var region = safe(obj.regionName, "");
-    var isp = safe(obj.isp, safe(obj.org, "未知运营商"));
-    var org = safe(obj.org, isp);
-    var timezone = safe(obj.timezone, "未知");
+    var ip = obj.query || "未知IP";
+    var isp = obj.isp || obj.org || obj.as || "未知服务商";
 
-    var area = city || region;
-    var title = (getFlag(obj.countryCode) ? getFlag(obj.countryCode) + " " : "") +
-      country + (area ? " " + area : "");
+    if (isp === obj.as) {
+      isp = isp.replace(/^AS\\d+\\s+/i, "");
+    }
 
-    // Put the IP in subtitle as well as the dedicated ip field,
-    // so it remains visible in QX layouts that do not surface the ip row.
-    var subtitle = ip + " | " + isp;
+    var short = isp;
+    var suffix = /[,\\s]+(Corporation|Incorporated|Inc\\.?|Corp\\.?|Company|Co\\.?|Ltd\\.?|Limited|LLC|L\\.L\\.C\\.|GmbH|B\\.V\\.|Pte\\.?|S\\.A\\.?|AG|PLC|Holdings?|Group|International|Technologies|Technology|Telecommunications?|Networks?|Communications?)\\.?$/i;
 
+    while (suffix.test(short)) {
+      short = short.replace(suffix, "");
+    }
+
+    short = short.replace(/[,\\s]+$/, "") || isp;
+    if (/^hong kong broadband/i.test(short)) short = "HKBN";
+
+    if (short.length > 16) {
+      var cut = short.slice(0, 16);
+      var sp = cut.lastIndexOf(" ");
+      short = sp >= 8 ? cut.slice(0, sp) : cut;
+    }
+
+    var flag = "";
+    var code = (obj.countryCode || "").toUpperCase();
+
+    if (code === "TW") {
+      flag = "🇨🇳";
+    } else if (/^[A-Z]{2}$/.test(code)) {
+      flag = String.fromCodePoint(
+        127397 + code.charCodeAt(0),
+        127397 + code.charCodeAt(1)
+      );
+    }
+
+    var country = obj.country || "未知地区";
+    var city = obj.city || "";
+
+    if (/^[a-zA-Z\\s.\\-]+$/.test(city)) {
+      city = obj.regionName || "";
+    }
+
+    var place = city && city !== country ? country + " " + city : country;
+    var title = (flag ? flag + " " : "") + place;
+    var subtitle = ip + "｜" + short;
     var description =
-      "出口 IP：" + ip +
-      "\n国家/地区：" + country +
-      "\n城市：" + (city || "未知") +
-      "\n地区：" + (region || "未知") +
-      "\n运营商：" + isp +
-      "\n网络组织：" + org +
-      "\n时区：" + timezone;
+      "国家地区：" + place +
+      "\\nIP：" + ip +
+      "\\n服务商：" + isp;
 
     $done({
       title: title,
