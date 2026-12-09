@@ -75,7 +75,7 @@
     segmentRegex = /<text\b([^>]*)>([\s\S]*?)<\/text>/g;
     while ((match = segmentRegex.exec(body)) !== null) {
       var legacyText = decodeXml(String(match[2] || "").replace(/<[^>]+>/g, "")).trim();
-      if (legacyText) segments.push({ text: legacyText, translated: "" });
+      segments.push({ text: legacyText, translated: "" });
     }
   }
 
@@ -171,9 +171,9 @@
     var cursor = 0;
     var translatedBody = body.replace(segmentRegex, function (full, attrs, inner) {
       var original = decodeXml(String(inner || "").replace(/<[^>]+>/g, "")).trim();
+      var segment = segments[cursor++];
       if (!original) return full;
-      var translated = segments[cursor] ? segments[cursor].translated : "";
-      cursor++;
+      var translated = segment ? segment.translated : "";
       if (!translated) throw new Error("missing-final-cue-translation");
       return "<" + tagName + attrs + ">" + encodeXml(translated) + "</" + tagName + ">";
     });
