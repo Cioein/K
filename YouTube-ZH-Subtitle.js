@@ -1,57 +1,49 @@
-// YouTube 简体中文字幕翻译（Quantumult X）
-// 仅对非中文原字幕请求官方 tlang=zh-Hans 机翻；失败时保留原字幕。
-// 不修改 Player / GetWatch，也不改动视频播放请求。
-(function () {
-  "use strict";
-  var originalUrl = ($request && $request.url) ? $request.url : "";
-  if (!/^https:\/\/www\.youtube\.com\/api\/timedtext\?/i.test(originalUrl)) {
-    $done({});
-    return;
-  }
-  if (/[?&]_ytzhsub=1(?:&|$)/i.test(originalUrl)) {
-    $done({});
-    return;
-  }
-  var langMatch = originalUrl.match(/[?&]lang=([^&]+)/i);
-  if (!langMatch) {
-    $done({});
-    return;
-  }
-  var sourceLang = "";
-  try {
-    sourceLang = decodeURIComponent(langMatch[1]).toLowerCase().replace(/_/g, "-");
-  } catch (e) {
-    sourceLang = String(langMatch[1]).toLowerCase();
-  }
-  if (/^zh(?:-|$)/i.test(sourceLang)) {
-    $done({});
-    return;
-  }
-  var translatedUrl;
-  if (/[?&]tlang=[^&]*/i.test(originalUrl)) {
-    translatedUrl = originalUrl.replace(/([?&]tlang=)[^&]*/i, "$1zh-Hans");
-  } else {
-    translatedUrl = originalUrl + "&tlang=zh-Hans";
-  }
-  translatedUrl += "&_ytzhsub=1";
-  var headers = {};
-  var sourceHeaders = ($request && $request.headers) ? $request.headers : {};
-  Object.keys(sourceHeaders).forEach(function (key) {
-    var lower = key.toLowerCase();
-    if (lower !== "host" && lower !== "cookie") headers[key] = sourceHeaders[key];
-  });
-  $task.fetch({ url: translatedUrl, method: "GET", headers: headers }).then(function (resp) {
-    var status = resp ? (resp.statusCode || resp.status || 0) : 0;
-    var body = resp ? resp.body : null;
-    if (status >= 200 && status < 300 && typeof body === "string" && body.length > 0) {
-      console.log("[YT-ZH] 简体中文字幕获取成功");
-      $done({ body: body });
-    } else {
-      console.log("[YT-ZH] 翻译字幕获取失败，保留原字幕，status=" + status);
-      $done({});
+// Adapted from ZenmoFeiShi/Qx yt-zh-sub.js for Quantumult X
+const TAG = '[YT-ZH-Sub]';
+
+(function() {
+    var url = $request.url;
+
+    if (/[?&]tlang=zh/.test(url) || /[?&]lang=zh/.test(url)) {
+        console.log(TAG + ' already zh, skip');
+        $done({});
+        return;
     }
-  }).catch(function (err) {
-    console.log("[YT-ZH] 翻译请求异常，保留原字幕：" + String(err));
-    $done({});
-  });
+
+    var zhUrl = url + '&tlang=zh-Hans&_ytzhsub=1';
+
+    var headers = {};
+    if ($request.headers) {
+        var keys = Object.keys($request.headers);
+        for (var i = 0; i < keys.length; i++) {
+            var k = keys[i];
+            if (k.toLowerCase() !== 'host') {
+                headers[k] = $request.headers[k];
+            }
+        }
+    }
+    delete headers['Cookie'];
+    delete headers['cookie'];
+
+    console.log(TAG + ' fetching zh: ' + zhUrl.substring(0, 120));
+
+    $task.fetch({
+        url: zhUrl,
+        method: 'GET',
+        headers: headers
+    }).then(function(resp) {
+        var status = resp.statusCode || resp.status || 0;
+        console.log(TAG + ' fetch status=' + status + ' bodyLen=' + (resp.body ? resp.body.length : 0));
+
+        if (status === 200 && resp.body && resp.body.length > 100) {
+            console.log(TAG + ' replaced with zh subtitle');
+            $done({ body: resp.body });
+        } else {
+            console.log(TAG + ' fetch failed, keep original');
+            $done({});
+        }
+    }, function(err) {
+        console.log(TAG + ' fetch error: ' + (err.error || err));
+        $done({});
+    });
 })();
