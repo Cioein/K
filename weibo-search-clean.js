@@ -18,7 +18,7 @@ try {
     processPayload(resp_data.channelInfo.channels[0].payload);
     removeChannelsTabs(resp_data.channelInfo.channels);
     if (resp_data.header?.data?.items) {
-      removeHeaderAds(resp_data.header.data.items);
+      resp_data.header.data.items = [];
     }
     if (resp_data.header?.insert_data) {
       delete resp_data.header.insert_data;
@@ -30,7 +30,7 @@ try {
     console.log('刷新发现页...');
     processPayload(resp_data);
     if (resp_data.header?.data?.items) {
-      removeHeaderAds(resp_data.header.data.items);
+      resp_data.header.data.items = [];
     }
   }
 
@@ -188,15 +188,9 @@ function processPayload(payload) {
     return;
   }
 
-  // 搜索发现页只保留顶部搜索入口：清空下方推荐、热搜、频道内容
-  if (payload.loadedInfo?.searchBarContent) {
-    delete payload.loadedInfo.searchBarContent;
-  }
+  // 搜索发现页只保留搜索入口，清空下方推荐、热搜及其他内容
   if (Array.isArray(payload.items)) {
     payload.items = [];
-  }
-  if (payload.loadedInfo?.headerBack) {
-    delete payload.loadedInfo.headerBack;
   }
 }
 
