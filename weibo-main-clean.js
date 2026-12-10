@@ -194,13 +194,22 @@ function removeRepost(data) {
 	return data;
 }
 
+function isLiveRecommendation(item) {
+  if (!item || typeof item !== 'object') return false;
+  const category = item.category || '';
+  if (category !== 'card' && category !== 'group') return false;
+  let raw = '';
+  try { raw = JSON.stringify(item); } catch (e) { return false; }
+  return raw.includes('直播推荐') || raw.includes('热门直播推荐');
+}
+
 function removeMain(data) {
   if (!data.items) {
     return data;
   }
   let newItems = [];
   for (let item of data.items) {
-    if (checkJunkTopic(item)) {
+    if (checkJunkTopic(item) || isLiveRecommendation(item)) {
       continue;
     }
 
@@ -589,6 +598,33 @@ function updateProfileSkin(item, k) {
 }
 
 
+function removeMoreFunctions(node) {
+  if (Array.isArray(node)) {
+    return node
+      .filter(value => {
+        if (!value || typeof value !== 'object') return true;
+        const text = [
+          value.title?.content, value.title, value.name, value.text,
+          value.label, value.desc, value.sub_title?.content
+        ].filter(v => typeof v === 'string').join(' ');
+        return !/更多功能/.test(text);
+      })
+      .map(removeMoreFunctions);
+  }
+  if (node && typeof node === 'object') {
+    for (const key of Object.keys(node)) {
+      const value = node[key];
+      if (value && typeof value === 'object') {
+        node[key] = removeMoreFunctions(value);
+      } else if (typeof value === 'string' && /更多功能/.test(value) &&
+                 ['title', 'name', 'text', 'label'].includes(key)) {
+        delete node[key];
+      }
+    }
+  }
+  return node;
+}
+
 function removeHome(data) {
 	if (!data.items) {
 		return data;
@@ -600,6 +636,7 @@ function removeHome(data) {
 			if (mainConfig.removeHomeVip) {
 				item = removeHomeVip(item);
 			}
+			item = removeMoreFunctions(item);
 			updateFollowOrder(item);
 			newItems.push(item);
 		} else if (itemId === '100505_-_top8') {
