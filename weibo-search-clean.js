@@ -14,9 +14,10 @@ try {
   if (url.includes("/search/finder?")) {
     console.log('进入发现页...');
     console.log(body);
-    resp_data.channelInfo.channels[0].titleInfo.style.selectTextColor = "#333333";
-    processPayload(resp_data.channelInfo.channels[0].payload);
-    removeChannelsTabs(resp_data.channelInfo.channels);
+    // 搜索页只留应用自身的搜索入口，移除“热点”等全部发现频道
+    if (Array.isArray(resp_data.channelInfo.channels)) {
+      resp_data.channelInfo.channels = [];
+    }
     if (resp_data.header?.data?.items) {
       resp_data.header.data.items = [];
     }
@@ -29,6 +30,9 @@ try {
   if (url.includes("/search/container_timeline?") || url.includes("/search/container_discover?")) {
     console.log('刷新发现页...');
     processPayload(resp_data);
+    if (Array.isArray(resp_data.channels)) {
+      resp_data.channels = [];
+    }
     if (resp_data.header?.data?.items) {
       resp_data.header.data.items = [];
     }
