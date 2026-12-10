@@ -606,14 +606,8 @@ function removeHome(data) {
 			updateProfileSkin(item, 'profileSkin1');
 			newItems.push(item);
 		} else if (itemId === '100505_-_newcreator') {
-			if (item.type === 'grid') {
-				updateProfileSkin(item, 'profileSkin2');
-				newItems.push(item);
-			} else {
-				if (!mainConfig.removeHomeCreatorTask) {
-					newItems.push(item);
-				}
-			}
+			// 移除个人页“更多功能/创作者中心”入口
+			continue;
 		} else if (['mine_attent_title', '100505_-_meattent_pic', '100505_-_newusertask', '100505_-_vipkaitong', '100505_-_hongbao2022', '100505_-_adphoto', '100505_-_hongrenjie2022', '100505_-_weibonight2023'].indexOf(itemId) > -1) {
 			continue;
 		} else if (itemId === '100505_-_advideo') {
