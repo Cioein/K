@@ -188,34 +188,22 @@ function processPayload(payload) {
     return;
   }
 
-  // 删除搜索栏的“大家正在搜”
+  // 搜索发现页只保留顶部搜索入口：清空下方推荐、热搜、频道内容
   if (payload.loadedInfo?.searchBarContent) {
     delete payload.loadedInfo.searchBarContent;
   }
-
-  if (payload.items[0].items) {
-    removeCommonAds(payload.items[0].items);
+  if (Array.isArray(payload.items)) {
+    payload.items = [];
   }
-
-  removeCommonAds(payload.items);
-  removeCategoryFeedAds(payload.items);
-
   if (payload.loadedInfo?.headerBack) {
     delete payload.loadedInfo.headerBack;
   }
 }
 
 function removeChannelsTabs(channels) {
-  // 1001：发现，1015：趋势，1016：榜单，1040：热转，1041：热问，1043：智搜
-  // 1053：星品，1030：V发布，1063：世界杯，1061：神评，1046：指数
-  const channelIds = [1001, 1015, 1016, 1040, 1041, 1043, 1053, 1030, 1063, 1061, 1046];
-  // 反向遍历数组
-  for (let i = channels.length - 1; i >= 0; i--) {
-    if (!channelIds.includes(channels[i].id)) {
-      // 如果当前元素的id不在channelIds中，则从原数组中删除该元素
-      channels.splice(i, 1);
-      console.log('移除多余的channel💕💕');
-    }
+  // 搜索发现页不显示趋势、榜单等频道，只保留首个承载搜索页结构的频道
+  if (Array.isArray(channels) && channels.length > 1) {
+    channels.splice(1);
   }
 }
 
