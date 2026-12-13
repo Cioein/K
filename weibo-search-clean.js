@@ -18,7 +18,6 @@ try {
   // 1、首次点击发现按钮
   if (url.includes("/search/finder?")) {
     console.log('进入发现页...');
-    console.log(body);
     // 搜索页只留应用自身的搜索入口，移除“热点”等全部发现频道
     if (Array.isArray(resp_data.channelInfo.channels)) {
       resp_data.channelInfo.channels = [];
