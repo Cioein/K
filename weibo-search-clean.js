@@ -7,9 +7,14 @@
 
 let url = $request.url;
 let body = $response.body;
-let resp_data = JSON.parse(body);
+let resp_data;
 
 try {
+  if (!body) {
+    $done({});
+    return;
+  }
+  resp_data = JSON.parse(body);
   // 1、首次点击发现按钮
   if (url.includes("/search/finder?")) {
     console.log('进入发现页...');
@@ -183,6 +188,8 @@ try {
 } catch (e) {
   console.log('脚本运行出现错误，部分广告未去除⚠️');
   console.log('错误信息：' + e.message);
+  $done({});
+  return;
 }
 $done({body:JSON.stringify(resp_data)});
 /***************************方法主体end*********************************/
