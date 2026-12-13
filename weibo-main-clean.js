@@ -198,6 +198,9 @@ function isAd(data) {
 	if (data.ads_material_info?.is_ads) {
 		return true;
 	}
+	if (data.page_info?.actionlog?.source === 'ad') {
+		return true;
+	}
 	return data.is_ad === 1;
 }
 
