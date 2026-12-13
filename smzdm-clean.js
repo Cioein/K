@@ -33,7 +33,6 @@
     } else if (/advert_distribution\/get_all_advertise/.test(url) && data && typeof data === "object") {
       changed = applyAdFields(data) || changed;
     } else if (/^https?:\/\/homepage-api\.smzdm\.com\/v3\/home/.test(url) && Array.isArray(data && data.component)) {
-/.test(url) && Array.isArray(data && data.component)) {
       const components = [];
       for (const item of data.component) {
         if (!item || item.zz_type === "top_banner" || item.zz_type === "hongbao") {
