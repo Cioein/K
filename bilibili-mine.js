@@ -34,8 +34,10 @@
 
     changed = data.sections_v2.length !== originalSectionCount;
     const stack = [data.sections_v2];
+    let visited = 0;
 
     while (stack.length) {
+      if (++visited > 30000) return $done({});
       const current = stack.pop();
       if (!current || typeof current !== "object") continue;
 
