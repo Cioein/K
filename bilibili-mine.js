@@ -22,6 +22,8 @@
       "稍后再看"
     ]);
 
+    let changed = false;
+    const originalSectionCount = data.sections_v2.length;
     data.sections_v2 = data.sections_v2.filter(section => {
       if (!section || typeof section !== "object") return true;
 
@@ -30,6 +32,7 @@
       );
     });
 
+    changed = data.sections_v2.length !== originalSectionCount;
     const stack = [data.sections_v2];
 
     while (stack.length) {
@@ -48,6 +51,7 @@
             )
           ) {
             current.splice(i, 1);
+            changed = true;
           } else if (item && typeof item === "object") {
             stack.push(item);
           }
@@ -60,7 +64,11 @@
       }
     }
 
-    $done({ body: JSON.stringify(body) });
+    if (changed) {
+      $done({ body: JSON.stringify(body) });
+    } else {
+      $done({});
+    }
   } catch (error) {
 
     $done({});
