@@ -262,12 +262,29 @@
     return { body: changed ? concat(output) : payload, changed: changed };
   }
 
+  function updatePlaybackTracking(payload) {
+    var fields = parseFields(payload), output = [], changed = false;
+    for (var i = 0; i < fields.length; i++) {
+      var f = fields[i];
+      if (f.number === 18 && f.wire === 2) {
+        changed = true;
+      } else {
+        output.push(f.raw);
+      }
+    }
+    return { body: changed ? concat(output) : payload, changed: changed };
+  }
+
   function processProtobuf(buffer) {
     var fields = parseFields(buffer), output = [], changed = false;
     for (var i = 0; i < fields.length; i++) {
       var f = fields[i];
-      if (f.number === 7 || f.number === 68) {
+      if ((f.number === 7 || f.number === 68) && f.wire === 2) {
         changed = true;
+      } else if (f.number === 9 && f.wire === 2) {
+        var tracking = updatePlaybackTracking(f.payload);
+        output.push(lengthField(9, tracking.body));
+        changed = changed || tracking.changed;
       } else if (f.number === 10 && f.wire === 2) {
         var captions = updateCaptions(f.payload);
         output.push(lengthField(10, captions.body));
@@ -287,6 +304,10 @@
     }
     if (Array.isArray(root.adSlots) && root.adSlots.length) {
       root.adSlots = [];
+      changed = true;
+    }
+    if (root.playbackTracking && root.playbackTracking.pageadViewthroughconversion) {
+      delete root.playbackTracking.pageadViewthroughconversion;
       changed = true;
     }
     var renderer = root.captions && root.captions.playerCaptionsTracklistRenderer;
