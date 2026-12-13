@@ -174,22 +174,30 @@ function isAd(data) {
 	if (!data) {
 		return false;
 	}
-	if (data.mblogtypename?.includes('广告') || data.mblogtypename?.includes('热推')) {
+	if (typeof data.mblogtypename === 'string' &&
+		(data.mblogtypename.includes('广告') || data.mblogtypename.includes('热推'))) {
 		return true;
 	}
-	if (data.promotion?.type === 'ad') {
+	if (data.ad_state === 1 || data.is_ad === 1 || data.is_ad === true) {
 		return true;
 	}
-	if (data.content_auth_info?.content_auth_title?.includes("广告")) {
+	if (data.promotion?.type === 'ad' || data.promotion?.is_ad === 1) {
 		return true;
 	}
-	if (data.ads_material_info?.is_ads) {
+	if (data.ad_tag === 1 || data.ad_tag === true) {
+		return true;
+	}
+	if (typeof data.content_auth_info?.content_auth_title === 'string' &&
+		data.content_auth_info.content_auth_title.includes('广告')) {
+		return true;
+	}
+	if (data.ads_material_info?.is_ads === true || data.ads_material_info?.is_ads === 1) {
 		return true;
 	}
 	if (data.page_info?.actionlog?.source === 'ad') {
 		return true;
 	}
-	return data.is_ad === 1;
+	return false;
 }
 
 function checkJunkTopic(item) {
