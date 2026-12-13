@@ -1,7 +1,7 @@
 (function () {
   const url = $request && $request.url ? $request.url : "";
   const raw = $response && $response.body;
-  if (!raw || !url) return $done({});
+  if (typeof raw !== "string" || !url || raw.length > 8 * 1024 * 1024) return $done({});
 
   let obj;
   try {
