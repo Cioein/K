@@ -71,15 +71,21 @@
         item.banner_item.some(entry => entry && entry.type === "ad");
     }
 
+    // B 站信息流中，cm / cm_v2 属于商业卡片类型。
+    // 仅按明确的广告类型标记过滤，不按标题、文案或普通跳转链接猜测。
+    if (type === "cm") return true;
+
     if (type === "cm_v2") {
-      return [
-        "ad_web_s",
-        "ad_av",
-        "ad_web_gif",
-        "ad_player",
-        "ad_inline_3d",
-        "ad_inline_eggs"
-      ].includes(goto);
+      return typeof goto === "string" && (
+        goto.startsWith("ad_") || [
+          "ad_web_s",
+          "ad_av",
+          "ad_web_gif",
+          "ad_player",
+          "ad_inline_3d",
+          "ad_inline_eggs"
+        ].includes(goto)
+      );
     }
 
     if (type === "small_cover_v10" && goto === "game") return true;
