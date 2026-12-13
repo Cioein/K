@@ -3,7 +3,7 @@
   try {
     const url = typeof $request !== "undefined" ? ($request.url || "") : "";
     const body = typeof $response !== "undefined" ? ($response.body || "") : "";
-    if (!/^https?:\/\/rec\.xiaohongshu\.com\/api\/sns\/v6\/homefeed(?:\?|$)/i.test(url) || !body) {
+    if (!/^https?:\/\/rec\.xiaohongshu\.com\/api\/sns\/v6\/homefeed(?:\?|$)/i.test(url) || !body || body.length > 8 * 1024 * 1024) {
       $done({});
       return;
     }
