@@ -53,11 +53,22 @@
     return out;
   }
   function lenField(no,payload){return concat([encVarint(no*8+2),encVarint(payload.length),payload]);}
-  function containsPagead(bytes){
-    var key=[112,97,103,101,97,100],n=key.length;
-    if(bytes.length<n)return false;
-    for(var i=0;i<=bytes.length-n;i++){
-      if(bytes[i]===key[0]&&bytes[i+1]===key[1]&&bytes[i+2]===key[2]&&bytes[i+3]===key[3]&&bytes[i+4]===key[4]&&bytes[i+5]===key[5])return true;
+  function containsAdMarker(bytes){
+    var text="",limit=Math.min(bytes.length,262144);
+    for(var i=0;i<limit;i++){
+      var b=bytes[i];
+      text+=b>=65&&b<=90?String.fromCharCode(b+32):b>=32&&b<=126?String.fromCharCode(b):" ";
+    }
+    var markers=["sponsored","promoted","promotedvideo","sponsoredvideo","adslot","ad_slot","adplacement","ad_placement","advertiser","paidpromotion","paid_promotion","pagead"];
+    for(var j=0;j<markers.length;j++)if(text.indexOf(markers[j])!==-1)return true;
+    var utf8Markers=[[232,181,158,229,138,169,229,149,134],[232,181,158,229,138,169,229,134,133,229,174,185]];
+    for(var m=0;m<utf8Markers.length;m++){
+      var key=utf8Markers[m];
+      for(var p=0;p<=limit-key.length;p++){
+        var match=true;
+        for(var k=0;k<key.length;k++)if(bytes[p+k]!==key[k]){match=false;break;}
+        if(match)return true;
+      }
     }
     return false;
   }
@@ -82,7 +93,7 @@
       var f=fields[i],def=null;
       for(var j=0;j<schema.length;j++)if(schema[j].no===f.no){def=schema[j];break;}
       if(!def||def.kind!=="message"||!def.child||f.wire!==2){out.push(f.raw);continue;}
-      if(def.name==="richItemContents"&&containsPagead(f.payload)){changed=true;continue;}
+      if(def.name==="richItemContents"&&containsAdMarker(f.payload)){changed=true;continue;}
       if(def.name==="entries"&&type==="youtube.response.shorts.Shorts"&&hasReelAd(f.payload,def.child,0,"")){changed=true;continue;}
       var nested=transform(f.payload,def.child,depth+1);
       if(nested.changed){out.push(lenField(f.no,nested.bytes));changed=true;}
