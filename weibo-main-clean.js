@@ -712,47 +712,70 @@ function removeProfileAds(node) {
 	return changed;
 }
 
-function removeHome(data) {
-	if (!Array.isArray(data?.items)) {
-		return data;
-	}
-	removeProfileAds(data.items);
-	let newItems = [];
-	for (let item of data.items) {
-		if (!item || typeof item !== 'object') {
-			newItems.push(item);
-			continue;
-		}
-		let itemId = item.itemId;
-		if (itemId === 'profileme_mine') {
-			if (mainConfig.removeHomeVip) {
-				item = removeHomeVip(item);
-			}
-			item = removeMoreFunctions(item);
-			updateFollowOrder(item);
-			newItems.push(item);
-		} else if (itemId === '100505_-_top8') {
-			updateProfileSkin(item, 'profileSkin1');
-			newItems.push(item);
-		} else if (itemId === '100505_-_newcreator') {
+function isProfilePromoNode(node) {
+	if (!node || typeof node !== 'object' || Array.isArray(node)) return false;
 
-			continue;
-		} else if (['mine_attent_title', '100505_-_meattent_pic', '100505_-_newusertask', '100505_-_vipkaitong', '100505_-_hongbao2022', '100505_-_adphoto', '100505_-_hongrenjie2022', '100505_-_weibonight2023'].indexOf(itemId) > -1) {
-			continue;
-		} else if (itemId === '100505_-_advideo') {
-			if (item?.header?.title?.content === '微博之夜') {
-				continue;
-			}
-		} else if (typeof itemId === 'string' && /100505_-_meattent_-_\d+/.test(itemId)) {
-			continue;
-		} else {
-			newItems.push(item);
-		}
-	}
-	data.items = newItems;
-	return data;
+	const fields = [
+		node.itemId, node.itemid, node.module_id, node.card_id, node.biz_type,
+		node.title?.content, node.title, node.name, node.text, node.label,
+		node.desc, node.sub_title?.content, node.subtitle, node.button?.text
+	];
+	const text = fields.filter(value => typeof value === 'string').join(' ');
+	if (!text) return false;
+
+	return /广告|推广|营销|会员(?:中心|开通|权益|专享)?|创作者(?:中心|任务|服务)?|任务中心|每日任务|签到领|活动中心|热门活动|福利中心|红包|领现金|赚金币|直播推荐|热门直播|商品推荐|好物推荐|精选服务|更多功能|推荐服务|应用推荐|游戏中心|商城入口|开通会员|立即开通|限时特惠|品牌专区|商业推广|广告位|ad[_:-]?(?:card|module|slot)/i.test(text);
 }
 
+function pruneProfilePromotions(node) {
+	if (!node || typeof node !== 'object') return false;
+	let changed = false;
+
+	if (Array.isArray(node)) {
+		for (let i = node.length - 1; i >= 0; i--) {
+			const item = node[i];
+			if (isProfilePromoNode(item)) {
+				node.splice(i, 1);
+				changed = true;
+			} else if (item && typeof item === 'object') {
+				changed = pruneProfilePromotions(item) || changed;
+			}
+		}
+		return changed;
+	}
+
+	for (const key of Object.keys(node)) {
+		const value = node[key];
+		if (Array.isArray(value)) {
+			changed = pruneProfilePromotions(value) || changed;
+		} else if (value && typeof value === 'object') {
+			changed = pruneProfilePromotions(value) || changed;
+		}
+	}
+	return changed;
+}
+
+function removeHome(data) {
+	if (!Array.isArray(data?.items)) return data;
+
+	const keptItems = [];
+	for (const item of data.items) {
+		if (!item || typeof item !== 'object') continue;
+
+		if (item.itemId === 'profileme_mine') {
+			if (mainConfig.removeHomeVip) removeHomeVip(item);
+			pruneProfilePromotions(item);
+			updateFollowOrder(item);
+			keptItems.push(item);
+		} else if (item.itemId === '100505_-_top8') {
+			updateProfileSkin(item, 'profileSkin1');
+			pruneProfilePromotions(item);
+			keptItems.push(item);
+		}
+	}
+
+	data.items = keptItems;
+	return data;
+}
 function removeCheckin(data) {
 	log('remove tab1签到');
 	data.show = 0;
