@@ -125,37 +125,19 @@
     return changed ? concat(output) : null;
   }
 
-  function cleanAdFields(target) {
-    if (!target || typeof target !== "object" || Array.isArray(target)) return false;
-    var changed = false;
-    ["adPlacements", "playerAds", "adSlots", "adBreakHeartbeatParams"].forEach(function (key) {
-      if (Object.prototype.hasOwnProperty.call(target, key)) {
-        var value = target[key];
-        if (Array.isArray(value) ? value.length > 0 : value != null) {
-          target[key] = Array.isArray(value) ? [] : null;
-          changed = true;
-        }
-      }
-    });
-    return changed;
-  }
-
   function processJSON(text) {
-    var root = JSON.parse(text), changed = cleanAdFields(root);
-    if (root && typeof root === "object" && !Array.isArray(root)) {
-      ["playerResponse", "player_response"].forEach(function (key) {
-        if (root[key] && typeof root[key] === "object") {
-          changed = cleanAdFields(root[key]) || changed;
-          if (root[key].playbackTracking && root[key].playbackTracking.pageadViewthroughconversion) {
-            delete root[key].playbackTracking.pageadViewthroughconversion;
-            changed = true;
-          }
-        }
-      });
-      if (root.playbackTracking && root.playbackTracking.pageadViewthroughconversion) {
-        delete root.playbackTracking.pageadViewthroughconversion;
-        changed = true;
-      }
+    var root = JSON.parse(text), changed = false;
+    if (Array.isArray(root.adPlacements) && root.adPlacements.length) {
+      root.adPlacements = [];
+      changed = true;
+    }
+    if (Array.isArray(root.adSlots) && root.adSlots.length) {
+      root.adSlots = [];
+      changed = true;
+    }
+    if (root.playbackTracking && root.playbackTracking.pageadViewthroughconversion) {
+      delete root.playbackTracking.pageadViewthroughconversion;
+      changed = true;
     }
     return changed ? JSON.stringify(root) : null;
   }
