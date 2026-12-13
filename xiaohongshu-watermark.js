@@ -17,8 +17,10 @@
         typeof value.media_save_config === "object" &&
         !Array.isArray(value.media_save_config)
       ) {
-        value.media_save_config.disable_watermark = true;
-        changed++;
+        if (value.media_save_config.disable_watermark !== true) {
+          value.media_save_config.disable_watermark = true;
+          changed++;
+        }
       }
 
       if (Array.isArray(value)) {
