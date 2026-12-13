@@ -17,5 +17,5 @@
   } else {
     response = { code: "00", message: "无广告返回" };
   }
-  return $done({ response: { body: JSON.stringify(response) } });
+  return $done({ status: "HTTP/1.1 200 OK", headers: { "Content-Type": "application/json; charset=utf-8" }, body: JSON.stringify(response) });
 })();
