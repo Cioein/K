@@ -54,7 +54,7 @@ function readVarint(bytes, state) {
   var value = 0;
   var factor = 1;
   var count = 0;
-  while (state.pos < bytes.length && count < 5) {
+  while (state.pos < bytes.length && count < 10) {
     var b = bytes[state.pos++];
     value += (b & 127) * factor;
     if (!(b & 128)) return value;
@@ -62,9 +62,6 @@ function readVarint(bytes, state) {
     count++;
   }
   throw new Error("invalid protobuf varint");
-}
-
-function writeVarint(value) {
 }
 
 function concat(parts) {
@@ -116,7 +113,7 @@ function cleanViewBanner(payload) {
     var wire = tag % 8;
     if (!fieldNo) throw new Error("invalid protobuf field");
 
-      if (wire === 0) {
+    if (wire === 0) {
       readVarint(payload, state);
     } else if (wire === 1) {
       state.pos += 8;
