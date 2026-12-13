@@ -44,10 +44,9 @@
       }
     } else if (url.includes("/x/v2/search/square")) {
       if (Array.isArray(data)) {
-        data = data.filter(module =>
+        body.data = data.filter(module =>
           !module || !["trending", "recommend"].includes(module.type)
         );
-        body.data = data;
       }
     } else if (url.includes("/x/v2/feed/index")) {
       if (Array.isArray(data.items)) {
