@@ -285,22 +285,20 @@ function removeMain(data) {
         }
       }
     }
-    if (true) {
-      // 删除一条微博下面的图片广告（测试功能）
-      if (src?.extend_info?.shopwindow_cards) {
-        delete src.extend_info.shopwindow_cards;
-      }
-      if (src?.extend_info?.ad_semantic_brand) {
-        delete src.extend_info.ad_semantic_brand;
-      }
-      if (src?.semantic_brand_params) {
-        delete src.semantic_brand_params;
-      }
-      if (src?.common_struct) {
-        delete src.common_struct;
-      }
-      newItems.push(item);
+    // 删除一条微博下面的图片广告（测试功能）
+    if (src?.extend_info?.shopwindow_cards) {
+      delete src.extend_info.shopwindow_cards;
     }
+    if (src?.extend_info?.ad_semantic_brand) {
+      delete src.extend_info.ad_semantic_brand;
+    }
+    if (src?.semantic_brand_params) {
+      delete src.semantic_brand_params;
+    }
+    if (src?.common_struct) {
+      delete src.common_struct;
+    }
+    newItems.push(item);
   }
   data.items = newItems;
   log('removeMain success');
