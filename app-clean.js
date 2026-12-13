@@ -22,7 +22,50 @@
   let changed = false;
 
   try {
-    if (url.includes("bp-api.bestv.com.cn/cms/api/audit/home/getCommonMixData")) {
+    if (/\/api\/v\d+\/movie\/index_recommend(?:\?|$)/.test(url)) {
+      if (Array.isArray(obj.data)) {
+        const kept = obj.data.filter(item => item && item.layout !== "advert_self");
+        if (kept.length !== obj.data.length) {
+          obj.data = kept;
+          changed = true;
+        }
+        for (const item of obj.data) {
+          if (item && Array.isArray(item.list)) {
+            const list = item.list.filter(entry => !(entry && entry.type === 3));
+            if (list.length !== item.list.length) {
+              item.list = list;
+              changed = true;
+            }
+          }
+        }
+      }
+    } else if (/\/source\/plugin\/mobile\/mobile\.php\?/.test(url)) {
+      const detail = obj.Variables && obj.Variables.data && obj.Variables.data.threaddetail;
+      if (detail) {
+        for (const key of ["tagadv", "pingyouadv", "middleadv", "bottomadv"]) {
+          if (detail[key]) { detail[key] = ""; changed = true; }
+        }
+        for (const key of ["threadapp_ad_video", "appdetailadv"]) {
+          if (Array.isArray(detail[key]) && detail[key].length) {
+            detail[key] = [];
+            changed = true;
+          }
+        }
+      }
+    } else if (/\/wp-json\/[a-zA-Z0-9_-]+\/(?:mp\/)?v\d+\/posts/.test(url)) {
+      let body = raw;
+      const pairs = [
+        [/"excitationAd":"\\d"/g, '"excitationAd":"0"'],
+        [/"Ad":"\\d"/g, '"Ad":"0"'],
+        [/"ad":true/g, '"ad":false'],
+        [/"AdId":"[^"]*"/g, '"AdId":""'],
+        [/"adid":"[^"]*"/g, '"adid":""'],
+        [/"fr_videp_if":"1/g, '"fr_videp_if":"0'],
+        [/adunit[^"]*/g, ""]
+      ];
+      for (const [pattern, replacement] of pairs) body = body.replace(pattern, replacement);
+      if (body !== raw) return $done({ body });
+    } else if (url.includes("bp-api.bestv.com.cn/cms/api/audit/home/getCommonMixData")) {
       const data = obj.dt && obj.dt.data;
       if (data && typeof data === "object") {
         const list = Object.values(data);
