@@ -1,0 +1,5 @@
+(function(){
+"use strict";
+function findURL(o,d){if(!o||typeof o!=="object"||d>6)return null;var keys=["url","jump_url","redirect_url","target_url","real_url","safe_url"];for(var i=0;i<keys.length;i++){var v=o[keys[i]];if(typeof v==="string"&&/^https?:\/\//i.test(v))return v;}for(var k in o){if(o[k]&&typeof o[k]==="object"){var r=findURL(o[k],d+1);if(r)return r;}}return null;}
+try{if(!$response||typeof $response.body!=="string"||$response.body.length>1024*1024)return $done({});var j=JSON.parse($response.body);var u=findURL(j,0);if(!u)return $done({});var host="";try{host=u.match(/^https?:\/\/([^/]+)/i)[1].toLowerCase();}catch(e){return $done({});}if(!host||host==="weixin110.qq.com"||host==="security.wechat.com")return $done({});$done({body:JSON.stringify({url:u,redirect_url:u,errcode:0,ret:0})});}catch(e){$done({});}
+})();
