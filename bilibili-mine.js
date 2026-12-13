@@ -1,6 +1,6 @@
 (() => {
   const original = $response && $response.body;
-  if (!original) {
+  if (typeof original !== "string" || !original || original.length > 8 * 1024 * 1024) {
     $done({});
     return;
   }
