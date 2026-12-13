@@ -49,6 +49,33 @@
       if (obj.topData && typeof obj.topData === "object") obj.topData.data = {};
       obj.data = {};
       changed = true;
+    } else if (url.includes("api.shenyin.name/stay-fork/browse/featured")) {
+      if (obj.biz && typeof obj.biz === "object") {
+        const list = Object.values(obj.biz);
+        const kept = list.filter(item => !(item && item.type === "promoted"));
+        if (kept.length !== list.length) {
+          obj.biz = kept;
+          changed = true;
+        }
+      }
+    } else if (url.includes("apps.teamair.cn/app/version")) {
+      if (obj.data && typeof obj.data === "object") {
+        for (const key of ["ads2", "adSource2", "third"]) {
+          if (obj.data[key] && typeof obj.data[key] === "object") {
+            obj.data[key] = {};
+            changed = true;
+          }
+        }
+      }
+    } else if (url.includes("ccsp-egmas.sf-express.com/cx-app-base/base/app/ad/queryInfoFlow")) {
+      if (obj.obj && typeof obj.obj === "object") {
+        const list = Object.values(obj.obj);
+        const kept = list.filter(item => item && item.adverId == 2833);
+        if (kept.length !== list.length) {
+          obj.obj = kept;
+          changed = true;
+        }
+      }
     } else if (url.includes("j1.pupuapi.com/client/marketing/banner/")) {
       if (obj.data && typeof obj.data === "object") {
         const list = Object.values(obj.data);
