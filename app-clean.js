@@ -3,6 +3,20 @@
   const raw = $response && $response.body;
   if (typeof raw !== "string" || !url) return $done({});
 
+  const headers = ($request && $request.headers) || {};
+  if (/\/amdc\/mobileDispatch/.test(url)) {
+    const ua = headers["User-Agent"] || headers["user-agent"] || "";
+    if (/(AMap|Cainiao|%E9%97闲鱼|%E9%a3飞猪旅行|%E5喵街|%E5天猫|Alibaba|MovieApp|Hema4iPhone|Moon|DMPortal)/i.test(ua)) {
+      return $done({ body: "dreamstart" });
+    }
+  }
+  if (/\/commercial_api.*launch_v2/.test(url) && /api\.zhihu\.com/.test(url)) {
+    const body = raw
+      .replace(/img_play_duration\\":\d+/g, 'img_play_duration":0')
+      .replace(/launch_timeout\\":\d+/g, 'launch_timeout":0');
+    if (body !== raw) return $done({ body });
+  }
+
   let obj;
   try { obj = JSON.parse(raw); } catch (_) { return $done({}); }
   let changed = false;
