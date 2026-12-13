@@ -22,7 +22,7 @@
     const filtered = result.filter(item => !(item && item.code && String(item.code).includes("productUpdate")));
     if (filtered.length !== result.length) { obj.result = filtered; changed = true; }
   } else if (/\/v[12]\/users?\/home\/widgets/.test(url)) {
-    for (const key of ["banners", "introduceAlipan", "mainBackup", "minorBackup"]) {
+    for (const key of ["banners", "introduceAlipan"]) {
       if (Object.prototype.hasOwnProperty.call(obj, key)) { delete obj[key]; changed = true; }
     }
   }
