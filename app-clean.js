@@ -40,6 +40,26 @@
           changed = true;
         }
       }
+    } else if (url.includes("api.m.jd.com/client.action?functionId=hotWords")) {
+      obj.hotwords = {};
+      obj.tabs = {};
+      if (Object.prototype.hasOwnProperty.call(obj, "abver")) delete obj.abver;
+      changed = true;
+    } else if (url.includes("api.m.jd.com/client.action?functionId=hotSearchTerms")) {
+      if (obj.topData && typeof obj.topData === "object") obj.topData.data = {};
+      obj.data = {};
+      changed = true;
+    } else if (url.includes("j1.pupuapi.com/client/marketing/banner/")) {
+      if (obj.data && typeof obj.data === "object") {
+        const list = Object.values(obj.data);
+        const kept = list.filter(item =>
+          !(item && [320, 710, 50].includes(Number(item.position_type)))
+        );
+        if (kept.length !== list.length) {
+          obj.data = kept;
+          changed = true;
+        }
+      }
     } else if (url.includes("api.m.jd.com/api?functionId=delivery_show")) {
       const material = obj.data && obj.data.materialList;
       if (material && typeof material === "object") {
