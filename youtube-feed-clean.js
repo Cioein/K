@@ -15,25 +15,24 @@
     log_event:"youtube.response.config.Config"
   };
   function readVarint(bytes,state){
-    var value=0,mul=1;
-    for(var i=0;i<8;i++){
+    var value=0,mul=1,safe=true;
+    for(var i=0;i<10;i++){
       if(state.pos>=bytes.length)throw new Error("truncated varint");
-      var b=bytes[state.pos++];value+=(b&127)*mul;
-      if(!(b&128))return value;
-      mul*=128;
-      if(value>Number.MAX_SAFE_INTEGER)throw new Error("varint overflow");
+      var b=bytes[state.pos++];
+      if(safe){value+=(b&127)*mul;if(value>Number.MAX_SAFE_INTEGER)safe=false;mul*=128;}
+      if(!(b&128))return safe?value:null;
     }
     throw new Error("invalid varint");
   }
   function parse(bytes){
     var out=[],s={pos:0};
     while(s.pos<bytes.length){
-      var start=s.pos,tag=readVarint(bytes,s),no=Math.floor(tag/8),wire=tag%8;
+      var start=s.pos,tag=readVarint(bytes,s);if(tag===null)throw new Error("unsafe tag");var no=Math.floor(tag/8),wire=tag%8;
       if(!no)throw new Error("invalid field number");
       var f={no:no,wire:wire,raw:null,payload:null,value:null};
       if(wire===0)f.value=readVarint(bytes,s);
       else if(wire===1)s.pos+=8;
-      else if(wire===2){var n=readVarint(bytes,s);if(n<0||s.pos+n>bytes.length)throw new Error("bad length");f.payload=bytes.subarray(s.pos,s.pos+n);s.pos+=n;}
+      else if(wire===2){var n=readVarint(bytes,s);if(n===null||n<0||s.pos+n>bytes.length)throw new Error("bad length");f.payload=bytes.subarray(s.pos,s.pos+n);s.pos+=n;}
       else if(wire===5)s.pos+=4;
       else throw new Error("unsupported wire type");
       if(s.pos>bytes.length)throw new Error("truncated field");
