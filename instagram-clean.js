@@ -1,76 +1,66 @@
-/*
- * Instagram feed ad filter for Quantumult X.
- * Removes only feed entries carrying explicit advertising markers.
- */
-const response = $response;
-if (!response || typeof response.body !== "string" || !response.body) {
-  $done({});
-} else {
+(() => {
+  const raw = $response && $response.body;
+  if (typeof raw !== "string" || !raw) return $done({});
+  if (raw.length > 8 * 1024 * 1024) return $done({});
+
   try {
-    const data = JSON.parse(response.body);
+    const root = JSON.parse(raw);
     let removed = 0;
+    const feedKeys = new Set(["timeline_sections", "feed_items", "medias", "edges"]);
 
-    const isAdEntry = (item) => {
+    const truthy = value => value === true || value === 1 || value === "1" || value === "true";
+    const present = value => value !== undefined && value !== null && value !== "";
+
+    const isAd = item => {
       if (!item || typeof item !== "object" || Array.isArray(item)) return false;
+      if (truthy(item.is_ad) || truthy(item.is_sponsored) ||
+          truthy(item.sponsored) || truthy(item.is_promoted) ||
+          truthy(item.is_ads)) return true;
 
-      const truthy = (value) => value === true || value === 1 || value === "true";
-      if (
-        truthy(item.is_ad) ||
-        truthy(item.is_sponsored) ||
-        truthy(item.sponsored) ||
-        truthy(item.is_promoted)
-      ) return true;
+      if (present(item.ad_id) &&
+          (present(item.ad_action) || present(item.ad_metadata) ||
+           present(item.ad_tracking) || present(item.sponsor))) return true;
 
-      const hasAdId = item.ad_id !== undefined && item.ad_id !== null && String(item.ad_id) !== "";
-      const hasAdContext =
-        item.ad_action !== undefined ||
-        item.ad_metadata !== undefined ||
-        item.sponsor !== undefined ||
-        item.ad_tracking !== undefined;
-
-      if (hasAdId && hasAdContext) return true;
-
-      if (item.media_or_ad && typeof item.media_or_ad === "object") {
-        const entry = item.media_or_ad;
-        if (
-          truthy(entry.is_ad) ||
-          truthy(entry.is_sponsored) ||
-          (entry.ad_id !== undefined && entry.ad_id !== null &&
-            (entry.ad_action !== undefined || entry.ad_metadata !== undefined || entry.sponsor !== undefined))
-        ) return true;
+      const media = item.media_or_ad;
+      if (media && typeof media === "object" && !Array.isArray(media)) {
+        if (truthy(media.is_ad) || truthy(media.is_sponsored) ||
+            truthy(media.is_ads) ||
+            (present(media.ad_id) &&
+             (present(media.ad_action) || present(media.ad_metadata) || present(media.sponsor)))) return true;
       }
-
       return false;
     };
 
-    const clean = (value) => {
+    const walk = (value, inFeed, depth) => {
+      if (!value || typeof value !== "object" || depth > 40) return;
       if (Array.isArray(value)) {
-        const kept = [];
-        for (const item of value) {
-          if (isAdEntry(item)) {
+        for (let i = value.length - 1; i >= 0; i--) {
+          const item = value[i];
+          if (inFeed && isAd(item)) {
+            value.splice(i, 1);
             removed++;
-            continue;
+          } else {
+            walk(item, inFeed, depth + 1);
           }
-          kept.push(clean(item));
         }
-        return kept;
+        return;
       }
 
-      if (value && typeof value === "object") {
-        for (const key of Object.keys(value)) {
-          value[key] = clean(value[key]);
+      for (const key of Object.keys(value)) {
+        const child = value[key];
+        const feedScope = inFeed || feedKeys.has(key) ||
+          (key === "items" && inFeed);
+        if (Array.isArray(child)) {
+          walk(child, feedScope, depth + 1);
+        } else if (child && typeof child === "object") {
+          walk(child, feedScope, depth + 1);
         }
       }
-      return value;
     };
 
-    const result = clean(data);
-    if (removed > 0) {
-      $done({ body: JSON.stringify(result) });
-    } else {
-      $done({});
-    }
-  } catch (e) {
-    $done({});
+    walk(root, false, 0);
+    return removed ? $done({ body: JSON.stringify(root) }) : $done({});
+  } catch (_) {
+    return $done({});
   }
-}
+})();
