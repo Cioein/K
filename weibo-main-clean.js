@@ -715,15 +715,24 @@ function removeProfileAds(node) {
 function isProfilePromoNode(node) {
 	if (!node || typeof node !== 'object' || Array.isArray(node)) return false;
 
-	const fields = [
+	const identifiers = [
 		node.itemId, node.itemid, node.module_id, node.card_id, node.biz_type,
+		node.type, node.card_type
+	].filter(value => typeof value === 'string' || typeof value === 'number')
+	 .map(value => String(value).toLowerCase());
+
+	if (identifiers.some(value =>
+		/(^|[_:\-])(ad|ads|advert|advertise|advertisement|promotion|promote|vip|creator|task|activity|redpacket|hongbao|welfare|shop|mall|live|service|recommend)([_:\-]|$)/i.test(value)
+	)) return true;
+
+	const fields = [
 		node.title?.content, node.title, node.name, node.text, node.label,
 		node.desc, node.sub_title?.content, node.subtitle, node.button?.text
 	];
 	const text = fields.filter(value => typeof value === 'string').join(' ');
 	if (!text) return false;
 
-	return /广告|推广|营销|会员(?:中心|开通|权益|专享)?|创作者(?:中心|任务|服务)?|任务中心|每日任务|签到领|活动中心|热门活动|福利中心|红包|领现金|赚金币|直播推荐|热门直播|商品推荐|好物推荐|精选服务|更多功能|推荐服务|应用推荐|游戏中心|商城入口|开通会员|立即开通|限时特惠|品牌专区|商业推广|广告位|ad[_:-]?(?:card|module|slot)/i.test(text);
+	return /广告|推广|营销|会员|创作者|任务中心|每日任务|签到领|活动中心|热门活动|福利|红包|领现金|赚金币|直播推荐|热门直播|商品推荐|好物推荐|精选服务|更多功能|推荐服务|应用推荐|游戏中心|商城|开通会员|立即开通|限时特惠|品牌专区|商业推广|广告位/i.test(text);
 }
 
 function pruneProfilePromotions(node) {
@@ -762,7 +771,8 @@ function removeHome(data) {
 		if (!item || typeof item !== 'object') continue;
 
 		if (item.itemId === 'profileme_mine') {
-			if (mainConfig.removeHomeVip) removeHomeVip(item);
+			removeHomeVip(item);
+			removeMoreFunctions(item);
 			pruneProfilePromotions(item);
 			updateFollowOrder(item);
 			keptItems.push(item);
