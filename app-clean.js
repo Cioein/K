@@ -1,0 +1,56 @@
+(function () {
+  const url = ($request && $request.url) || "";
+  const raw = $response && $response.body;
+  if (typeof raw !== "string" || !url) return $done({});
+
+  let obj;
+  try { obj = JSON.parse(raw); } catch (_) { return $done({}); }
+  let changed = false;
+
+  try {
+    if (url.includes("bp-api.bestv.com.cn/cms/api/audit/home/getCommonMixData")) {
+      const data = obj.dt && obj.dt.data;
+      if (data && typeof data === "object") {
+        const list = Object.values(data);
+        const kept = list.filter(item =>
+          !(item && typeof item.jumpTypeString === "string" && item.jumpTypeString.includes("广告"))
+        );
+        if (kept.length !== list.length) {
+          obj.dt.data = kept;
+          changed = true;
+        }
+      }
+    } else if (url.includes("gg.caixin.com/s?z=caixin&op=1&c=3362")) {
+      let body = raw;
+      body = body.replace(/sday":"[^"]*"/g, 'sday":"2029-12-01 00:00:00"');
+      body = body.replace(/eday":"[^"]*"/g, 'eday":"2029-12-30 00:00:00"');
+      body = body.replace(/intval":\d/g, 'intval":0');
+      if (body !== raw) return $done({ body });
+    } else if (url.includes("cupid.iqiyi.com/mixer")) {
+      if (obj && Object.prototype.hasOwnProperty.call(obj, "adSlots")) {
+        delete obj.adSlots;
+        changed = true;
+      }
+    } else if (url.includes("napi.ithome.com/api/news/indexv") && url.includes("/iphone")) {
+      const list = obj.data && obj.data.list;
+      if (Array.isArray(list)) {
+        const kept = list.filter(item => !(item && item.feedContent && item.feedContent.flag === 2));
+        if (kept.length !== list.length) {
+          obj.data.list = kept;
+          changed = true;
+        }
+      }
+    } else if (url.includes("api.m.jd.com/api?functionId=delivery_show")) {
+      const material = obj.data && obj.data.materialList;
+      if (material && typeof material === "object") {
+        material.startTime = 3667476800000;
+        material.endTime = 3667908800000;
+        changed = true;
+      }
+    }
+  } catch (_) {
+    return $done({});
+  }
+
+  return changed ? $done({ body: JSON.stringify(obj) }) : $done({});
+})();
