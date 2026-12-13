@@ -136,7 +136,7 @@ const handlerMap = {
 
 let url = ($request && $request.url) || "";
 let body = $response && $response.body;
-if (!body) {
+if (typeof body !== "string" || !body || body.length > 8 * 1024 * 1024) {
 	$.done({});
 } else {
 	const method = getModifyMethod(url);
