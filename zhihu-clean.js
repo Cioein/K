@@ -19,7 +19,9 @@
         item.is_sponsored === true || item.is_promoted === true) return true;
     if (["ad", "market_card", "feed_advert", "pin"].indexOf(item.type) !== -1 || item.card_type === "ad" || item.ad_type === "ad") return true;
     if (item.extra && item.extra.type === "SvipActivity") return true;
-    if (Object.prototype.hasOwnProperty.call(item, "ad")) return true;
+    if (item.ad === true || item.ad === 1 || item.ad === "1" ||
+        (typeof item.ad === "string" && /^(true|ad|advert|advertisement)$/i.test(item.ad.trim())) ||
+        (item.ad && typeof item.ad === "object" && nonEmpty(item.ad))) return true;
     if (nonEmpty(item.promotion_extra)) return true;
     if (nonEmpty(item.adjson) || nonEmpty(item.advertisement)) return true;
     var titleText = [item.title, item.detail_title, item.text].filter(function(v){return typeof v === "string";}).join(" ");
