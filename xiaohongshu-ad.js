@@ -16,12 +16,14 @@
 
     const isAd = item => {
       if (!item || typeof item !== "object" || Array.isArray(item)) return false;
-      if (item.is_ads === true) return true;
+      if (item.is_ads === true || item.is_ads === 1) return true;
       if (typeof item.model_type === "string" && item.model_type.trim().toLowerCase() === "advertisement") return true;
       const info = item.ads_info;
-      return !!(info && typeof info === "object" && !Array.isArray(info) &&
-        (Object.prototype.hasOwnProperty.call(info, "ads_id") ||
-         Object.prototype.hasOwnProperty.call(info, "ads_type")));
+      if (!info || typeof info !== "object" || Array.isArray(info)) return false;
+      const id = info.ads_id;
+      const type = info.ads_type;
+      const present = value => value !== undefined && value !== null && value !== "" && value !== 0 && value !== "0";
+      return present(id) || present(type);
     };
 
     const filtered = root.data.filter(item => !isAd(item));
