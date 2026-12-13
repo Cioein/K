@@ -1,10 +1,3 @@
-/**
- * @author fmz200
- * @function 微博去广告
- * @since 2025-12-08 20:15:00
- * @date 2026-06-24 10:50:00
- */
-
 let url = $request.url;
 let body = $response.body;
 let resp_data;
@@ -15,10 +8,10 @@ try {
     return;
   }
   resp_data = JSON.parse(body);
-  // 1、首次点击发现按钮
+
   if (url.includes("/search/finder?")) {
     console.log('进入发现页...');
-    // 搜索页只留应用自身的搜索入口，移除“热点”等全部发现频道
+
     if (Array.isArray(resp_data.channelInfo.channels)) {
       resp_data.channelInfo.channels = [];
     }
@@ -30,7 +23,6 @@ try {
     }
   }
 
-  // 2、发现页面刷新/再次点击发现按钮
   if (url.includes("/search/container_timeline?") || url.includes("/search/container_discover?")) {
     console.log('刷新发现页...');
     processPayload(resp_data);
@@ -42,15 +34,13 @@ try {
     }
   }
 
-  // 3、微博热搜页面刷新
   if (url.includes("/2/page?") && resp_data.cards && resp_data.cards[0].card_group) {
     resp_data.cards[0].card_group = resp_data.cards[0].card_group.filter(group => group.promotion == null);
     console.log('处理微博热搜页面广告结束💕💕');
   }
 
-  // 微博热搜页面 “热搜”tab页
   if (url.includes("/2/flowpage?")) {
-    // 删掉Banner图
+
     resp_data.pageHeader = {};
     for (let subItem of resp_data.items) {
       if (subItem.itemId === "hotword") {
@@ -62,18 +52,16 @@ try {
     }
   }
 
-  // 4、微博超话页面
   if (url.includes("/statuses/container_timeline_topicpage?") && resp_data.items) {
     resp_data.items = resp_data.items.filter(item => !item.data || item.data.mblogtypename !== "广告");
     console.log('处理微博超话页面广告结束💕💕');
   }
 
-  // 5、微博详情页面
   if (url.includes("/statuses/extend?")) {
     delete resp_data.head_cards;
     delete resp_data.top_cards;
     delete resp_data.extend_info;
-    delete resp_data.trend; // 博主好物种草
+    delete resp_data.trend;
     delete resp_data.semantic_brand_params;
     delete resp_data.ad_tag_nature;
     delete resp_data.title_source;
@@ -84,16 +72,15 @@ try {
     resp_data.pageHeader.data.items = resp_data.pageHeader.data.items.filter(item =>
       item?.category !== 'card' && item?.category !== "group" && item?.category !== "wboxcard" && item?.type !== 'share'
     );
-    // 详情页面的关注悬浮横幅
+
     if (resp_data.detailInfo?.extend?.follow_data) {
       delete resp_data.detailInfo.extend.follow_data;
     }
   }
 
-  // 6、移除微博首页的多余tab页 微博首页Tab标签页
   if (url.includes("/groups/allgroups/v2")) {
     removePageDataAds(resp_data.pageDatas);
-    // 删除恶心人的“全部微博”
+
     if (resp_data.pageDatas[0].categories) {
       delete resp_data.pageDatas[0].categories[0].pageDatas[0];
     } else {
@@ -101,7 +88,6 @@ try {
     }
   }
 
-  // 7、话题页面 微博话题页面
   if (url.includes("/2/searchall?")) {
     for (let i = 0; i < resp_data.items.length; i++) {
       if (resp_data.items[i].data?.mblogtypename === "广告" || resp_data.items[i].data?.ad_state === 1) {
@@ -127,10 +113,9 @@ try {
     console.log('处理话题页面广告结束💕💕');
   }
 
-  // 8、超话tab页 微博超话tab页
   if (url.includes("/statuses/container_timeline_topic?")) {
     let foundFeed = false;
-    const cardTypes = [19, 179]; // 19：热帖/必刷/分类，31：热搜词，179：关注的超话
+    const cardTypes = [19, 179];
     for (let i = 0; i < resp_data.items.length; i++) {
       const item = resp_data.items[i];
       if (item.data?.is_ad === 1 || item.data?.mblogtypename === "广告") {
@@ -138,14 +123,13 @@ try {
         continue;
       }
 
-      const category = item.category; // feed/card/group
+      const category = item.category;
       const cardType = item.data?.card_type || "";
       if (cardTypes.includes(cardType)) {
         console.log(`保留的card_type = ${cardType}`);
         continue;
       }
 
-      // 第一条微博往下的内容只要不是微博（分类、推广等），全部删除
       if (foundFeed && category !== "feed") {
         resp_data.items[i] = {};
       }
@@ -167,7 +151,6 @@ try {
     console.log('处理超话tab页广告结束💕💕');
   }
 
-  // 8、评论区广告
   if (url.includes("/comments/mix_comments?")) {
     resp_data.datas = resp_data.datas.filter(item => item.adType !== "广告");
     console.log('处理评论区广告结束💕💕');
@@ -176,8 +159,7 @@ try {
     resp_data.items = resp_data.items.filter(item => item.type !== "trend" && !item.commentAdType);
     console.log('处理评论区广告结束💕💕');
   }
-  
-  // 9、转发区广告
+
   if (url.includes("/statuses/container_detail_forward?")) {
     resp_data.items = resp_data.items.filter(item => item.type === "forward");
     console.log('处理转发区广告结束💕💕');
@@ -191,21 +173,19 @@ try {
   return;
 }
 $done({body:JSON.stringify(resp_data)});
-/***************************方法主体end*********************************/
 
 function processPayload(payload) {
   if (!payload) {
     return;
   }
 
-  // 搜索发现页只保留搜索入口，清空下方推荐、热搜及其他内容
   if (Array.isArray(payload.items)) {
     payload.items = [];
   }
 }
 
 function removeChannelsTabs(channels) {
-  // 搜索发现页不显示趋势、榜单等频道，只保留首个承载搜索页结构的频道
+
   if (Array.isArray(channels) && channels.length > 1) {
     channels.splice(1);
   }
@@ -221,8 +201,7 @@ function removeHeaderAds(headerItems) {
 }
 
 function removeCommonAds(items) {
-  // 模块类型，不在里面的都计划删除
-  // 17：微博热搜，235：新版微博热搜，101：热门微博
+
   const cardTypes = [17, 235, 101];
 
   let firstVerticalFound = false;
@@ -239,13 +218,13 @@ function removeCommonAds(items) {
 
     const card_type = items[i].data?.card_type;
     console.log(`card_type = ${card_type}`);
-    // 白名单模式
+
     if (card_type && !cardTypes.includes(card_type)) {
       console.log(`移除多余的模块：${card_type}💕💕`);
       items[i] = {};
       continue;
     }
-    // 1.1、"微博热搜"模块
+
     if (card_type === 17) {
       console.log('处理微博热搜模块17💕');
       removeHotSearchAds(items[i].data.group);
@@ -253,13 +232,11 @@ function removeCommonAds(items) {
       console.log('处理微博热搜模块235💕');
       removeHotSearchAds(items[i].data.channel_list[0]?.group);
     }
-    // 118横版广告图片 182热议话题 217错过了热词 247横版视频广告 236微博趋势
-    // 删除信息流中的图片广告、推广
+
     deleteCommonAndSemanticBrandParams(items[i])
   }
 }
 
-// 移除“微博热搜”的广告
 function removeHotSearchAds(groups) {
   if (!groups) return;
   console.log('移除发现页热搜广告开始💕');
@@ -272,7 +249,6 @@ function removeHotSearchAds(groups) {
   console.log('移除发现页热搜广告结束💕💕');
 }
 
-// 移除“热搜微博”信息流的广告
 function removeCategoryFeedAds(items) {
   console.log('移除发现页热门微博广告💕');
   for (let i = items.length - 1; i >= 0; i--) {
@@ -283,7 +259,6 @@ function removeCategoryFeedAds(items) {
   }
 }
 
-// 移除微博首页的多余tab页
 function removePageDataAds(items) {
   console.log('移除微博首页的多余tab页💕');
   for (let i = items.length - 1; i >= 0; i--) {
@@ -294,9 +269,8 @@ function removePageDataAds(items) {
   }
 }
 
-// 删除一条微博下面的图片广告
 function deleteCommonAndSemanticBrandParams(item) {
-  // 删除信息流中的图片广告、推广
+
   if (item.data?.extend_info?.shopwindow_cards) {
     delete item.data.extend_info.shopwindow_cards
   }
