@@ -136,17 +136,19 @@ let body = $response && $response.body;
 if (!body) {
 	$.done({});
 } else {
-	try {
-		let method = getModifyMethod(url);
-		log("匹配方法：" + method);
-		let data = JSON.parse(body);
-		if (method && handlerMap[method]) {
-			handlerMap[method](data);
-		}
-		$.done({body: JSON.stringify(data)});
-	} catch (error) {
-		console.log("微博主脚本：响应处理失败，保留原始内容：" + error.message);
+	const method = getModifyMethod(url);
+	if (!method || !handlerMap[method]) {
 		$.done({});
+	} else {
+		try {
+			log("匹配方法：" + method);
+			const data = JSON.parse(body);
+			handlerMap[method](data);
+			$.done({body: JSON.stringify(data)});
+		} catch (error) {
+			console.log("微博主脚本：响应处理失败，保留原始内容：" + error.message);
+			$.done({});
+		}
 	}
 }
 
