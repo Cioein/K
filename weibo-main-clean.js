@@ -103,17 +103,45 @@ const otherUrls = {
 	'/statuses/repost_timeline': 'removeRepost',	//转发流
 }
 
-let url = $request.url;
-let body = $response.body;
-let method = getModifyMethod(url);
-console.log("匹配方法：" + method);
-let data = JSON.parse(body);
-if (method) {
-	let func = eval(method);
-	new func(data);
-}
+const handlerMap = {
+	removeHome: removeHome,
+	itemExtendHandler: itemExtendHandler,
+	removeVideoRemind: removeVideoRemind,
+	removeCheckin: removeCheckin,
+	removeMediaHomelist: removeMediaHomelist,
+	removeComments: removeComments,
+	containerHandler: containerHandler,
+	userHandler: userHandler,
+	nextVideoHandler: nextVideoHandler,
+	tabSkinHandler: tabSkinHandler,
+	skinPreviewHandler: skinPreviewHandler,
+	removeSearchMain: removeSearchMain,
+	removeSearch: removeSearch,
+	removeMsgAd: removeMsgAd,
+	removePage: removePage,
+	topicHandler: topicHandler,
+	removeMain: removeMain,
+	removeRepost: removeRepost
+};
 
-$.done({body: JSON.stringify(data)});
+let url = ($request && $request.url) || "";
+let body = $response && $response.body;
+if (!body) {
+	$.done({});
+} else {
+	try {
+		let method = getModifyMethod(url);
+		console.log("匹配方法：" + method);
+		let data = JSON.parse(body);
+		if (method && handlerMap[method]) {
+			handlerMap[method](data);
+		}
+		$.done({body: JSON.stringify(data)});
+	} catch (error) {
+		console.log("微博主脚本：响应处理失败，保留原始内容：" + error.message);
+		$.done({});
+	}
+}
 
 
 function getModifyMethod(url) {
