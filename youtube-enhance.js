@@ -210,7 +210,7 @@
         if (item && typeof item === "object") {
           var keys = Object.keys(item), isAd = false;
           for (var j = 0; j < keys.length; j++) {
-            if (drop[keys[j]]) { isAd = true; break; }
+            if (Object.prototype.hasOwnProperty.call(drop, keys[j])) { isAd = true; break; }
           }
           if (isAd) {
             node.splice(i, 1);
@@ -226,7 +226,7 @@
     var names = Object.keys(node);
     for (var k = 0; k < names.length; k++) {
       var name = names[k];
-      if (drop[name]) {
+      if (Object.prototype.hasOwnProperty.call(drop, name)) {
         delete node[name];
         changed = true;
         continue;
