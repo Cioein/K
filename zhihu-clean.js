@@ -1,0 +1,6 @@
+(function(){
+"use strict";
+function isAd(x){if(!x||typeof x!=="object")return false;var t=[x.type,x.card_type,x.target_type,x.content_type,x.ad_type,x.mblogtypename].filter(function(v){return typeof v==="string"}).join(" ").toLowerCase();return /(^|[_ -])(ad|ads|advert|advertisement|promotion|promoted|sponsor)([_ -]|$)/.test(t)||x.is_ad===true||x.is_ad===1||x.ad_info!=null||x.advertisement!=null||x.promoted_content!=null||x.promotion_info!=null;}
+function clean(o,depth){if(!o||typeof o!=="object"||depth>12)return false;var changed=false;Object.keys(o).forEach(function(k){var v=o[k];if(Array.isArray(v)){var n=v.filter(function(x){return !isAd(x);});if(n.length!==v.length){o[k]=n;changed=true;}o[k].forEach(function(x){if(clean(x,depth+1))changed=true;});}else if(v&&typeof v==="object"){if(isAd(v)){delete o[k];changed=true;}else if(clean(v,depth+1))changed=true;}});return changed;}
+try{if(!$response||typeof $response.body!=="string"||$response.body.length>8*1024*1024)return $done({});var j=JSON.parse($response.body),c=false;var u=($request&&$request.url)||"";if(/blocked_users/.test(u)){if(j.data&&Array.isArray(j.data.data)){j.data.data=[];c=true;}}else c=clean(j,0);$done(c?{body:JSON.stringify(j)}:{});}catch(e){$done({});}
+})();
