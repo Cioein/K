@@ -6,6 +6,7 @@ if (!$response.body) {
     // 有undefined的情况
     console.log(`$response.body为undefined:${url}`);
     $done({});
+    return;
 }
 if (method !== "GET") {
     $notification.post(notifyTitle, "method错误:", method);
