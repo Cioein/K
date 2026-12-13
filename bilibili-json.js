@@ -15,46 +15,73 @@
       return;
     }
 
+    let changed = false;
+
     if (url.includes("/x/v2/splash/")) {
       if (data.show && typeof data.show === "object") {
         delete data.show;
+        changed = true;
       }
     } else if (url.includes("/resource/show/tab/v2")) {
       if (Array.isArray(data.tab)) {
-        data.tab = data.tab.filter(item =>
+        const filtered = data.tab.filter(item =>
           item && ["推荐", "热门"].includes(item.name)
         );
-        fixPos(data.tab);
+        if (filtered.length !== data.tab.length) {
+          data.tab = filtered;
+          changed = true;
+        }
+        changed = fixPos(data.tab) || changed;
       }
 
       if (Array.isArray(data.top)) {
-        data.top = data.top.filter(item => !item || item.name !== "游戏中心");
-        fixPos(data.top);
+        const filtered = data.top.filter(item => !item || item.name !== "游戏中心");
+        if (filtered.length !== data.top.length) {
+          data.top = filtered;
+          changed = true;
+        }
+        changed = fixPos(data.top) || changed;
       }
 
       if (Array.isArray(data.bottom)) {
-        data.bottom = data.bottom.filter(item =>
+        const filtered = data.bottom.filter(item =>
           !item ||
           (item.name !== "发布" &&
            item.name !== "关注" &&
            item.name !== "会员购" &&
            item.tab_id !== "会员购Bottom")
         );
-        fixPos(data.bottom);
+        if (filtered.length !== data.bottom.length) {
+          data.bottom = filtered;
+          changed = true;
+        }
+        changed = fixPos(data.bottom) || changed;
       }
     } else if (url.includes("/x/v2/search/square")) {
       if (Array.isArray(data)) {
-        body.data = data.filter(module =>
+        const filtered = data.filter(module =>
           !module || !["trending", "recommend"].includes(module.type)
         );
+        if (filtered.length !== data.length) {
+          body.data = filtered;
+          changed = true;
+        }
       }
     } else if (url.includes("/x/v2/feed/index")) {
       if (Array.isArray(data.items)) {
-        data.items = data.items.filter(item => !isAdCard(item));
+        const filtered = data.items.filter(item => !isAdCard(item));
+        if (filtered.length !== data.items.length) {
+          data.items = filtered;
+          changed = true;
+        }
       }
     }
 
-    $done({ body: JSON.stringify(body) });
+    if (changed) {
+      $done({ body: JSON.stringify(body) });
+    } else {
+      $done({});
+    }
   } catch (error) {
 
     $done({});
@@ -93,10 +120,13 @@
   }
 
   function fixPos(items) {
+    let changed = false;
     for (let i = 0; i < items.length; i++) {
-      if (items[i] && typeof items[i] === "object") {
+      if (items[i] && typeof items[i] === "object" && items[i].pos !== i + 1) {
         items[i].pos = i + 1;
+        changed = true;
       }
     }
+    return changed;
   }
 })();
