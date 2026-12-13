@@ -646,50 +646,6 @@ function removeMoreFunctions(node) {
   return node;
 }
 
-function isProfileAdNode(node) {
-	if (!node || typeof node !== 'object' || Array.isArray(node)) return false;
-
-	if (isAd(node) || node.adType === '广告' || node.ad_type === '广告') return true;
-
-	const identifiers = [node.itemId, node.itemid, node.module_id, node.card_id, node.biz_type];
-	for (const value of identifiers) {
-		if (typeof value === 'string' &&
-			/(^|[_:\\-])(ad|ads|advert|advertise|advertisement|promotion)([_:\\-]|$)/i.test(value)) {
-			return true;
-		}
-	}
-
-	return false;
-}
-
-function removeProfileAds(node) {
-	if (!node || typeof node !== 'object') return false;
-	let changed = false;
-
-	if (Array.isArray(node)) {
-		for (let i = node.length - 1; i >= 0; i--) {
-			const item = node[i];
-			if (isProfileAdNode(item)) {
-				node.splice(i, 1);
-				changed = true;
-			} else if (item && typeof item === 'object') {
-				changed = removeProfileAds(item) || changed;
-			}
-		}
-		return changed;
-	}
-
-	for (const key of Object.keys(node)) {
-		const value = node[key];
-		if (Array.isArray(value)) {
-			changed = removeProfileAds(value) || changed;
-		} else if (value && typeof value === 'object') {
-			changed = removeProfileAds(value) || changed;
-		}
-	}
-	return changed;
-}
-
 function isProfilePromoNode(node) {
 	if (!node || typeof node !== 'object' || Array.isArray(node)) return false;
 
