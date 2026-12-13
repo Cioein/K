@@ -30,7 +30,7 @@
   try {
     var req = $request || {};
     var parsed = parseUrl(req.url);
-    if (!parsed || !/(^|\\.)youtube\\.com$/.test(parsed.host) || parsed.path !== "/api/timedtext") {
+    if (!parsed || !(parsed.host === "youtube.com" || parsed.host === "www.youtube.com" || parsed.host.slice(-12) === ".youtube.com") || parsed.path !== "/api/timedtext") {
       finish({});
       return;
     }
