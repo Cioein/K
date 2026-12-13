@@ -32,6 +32,9 @@ Notable repository changes are recorded here. This is a maintenance log, not a g
 - Disabled the unverified Xiaohongshu watermark rewrite while retaining its script for future review; it no longer intercepts note-feed responses.
 - Replaced the bus API ad-flag text substitution with bounded JSON-aware updates to avoid altering matching text inside string values.
 - These changes were reviewed against the current Y2 references; they have not been verified against every live app response or on a physical device.
+- Fixed the YouTube player JSON branch to return a Quantumult X response object instead of a bare string.
+- Hardened YouTube player/feed ad-key checks against inherited object-property names and added a 50,000-node JSON traversal ceiling; oversized or pathological responses pass through unchanged.
+- Added an 8 MiB response-size guard to the Taobao pop-up cleaner.
 
 ## Earlier history
 
