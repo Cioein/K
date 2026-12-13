@@ -78,15 +78,8 @@
   }
 
   try {
-    if (/\/settings\/blocked_users(?:\/|\?|$)/.test(url) || /\/people\//.test(url)) return $done({});
-    if (/\/root\/tab\/v2/.test(url)) {
-      if (Array.isArray(root.tab_list)) {
-        var tabs = root.tab_list.filter(function (item) {
-          return item && ["follow", "recommend", "hot"].indexOf(item.tab_type) !== -1;
-        });
-        if (tabs.length !== root.tab_list.length) { root.tab_list = tabs; changed = true; }
-      }
-    } else if (/\/topstory\/recommend|\/questions\/\d+\/feeds?/.test(url)) {
+    if (/\/settings\/blocked_users(?:\/|\?|$)/.test(url) || /\/people\//.test(url) || /\/root\/tab\/v2/.test(url)) return $done({});
+    if (/\/topstory\/recommend|\/questions\/\d+\/feeds?/.test(url)) {
       if (Array.isArray(root.data)) filterList(root, "data");
       if (root.data && typeof root.data === "object" && Array.isArray(root.data.data)) filterList(root.data, "data");
       if (Array.isArray(root.data)) root.data.forEach(function (x) { cleanNode(x, 0); });
@@ -96,20 +89,40 @@
         delete root.data.third_business; changed = true;
       }
     } else if (/\/comment_v5\/|\/comments?\/\d+\//.test(url)) {
+      if (Object.prototype.hasOwnProperty.call(root, "ad_info")) { root.ad_info = {}; changed = true; }
       if (Array.isArray(root.data)) filterList(root, "data");
       if (Array.isArray(root.comments)) filterList(root, "comments");
       if (root.data && Array.isArray(root.data.data)) filterList(root.data, "data");
     } else if (/\/notifications\/v3\//.test(url)) {
+      var blockedTitles = ["超赞包小助手", "知乎活动助手", "考研记事本", "创作者小助手"];
+      if (Array.isArray(root.data)) {
+        var messages = root.data.filter(function (item) {
+          var title = item && ((item.content && item.content.title) || item.detail_title);
+          return blockedTitles.indexOf(title) === -1;
+        });
+        if (messages.length !== root.data.length) { root.data = messages; changed = true; }
+      }
       cleanNode(root, 0);
     } else if (/\/moments_v3/.test(url)) {
       if (Array.isArray(root.data)) filterList(root, "data");
       if (root.data && Array.isArray(root.data.data)) filterList(root.data, "data");
     } else if (/\/topstory\/hot-lists/.test(url)) {
-      cleanNode(root, 0);
-    } else if (/\/search\/(preset_words|recommend_query)/.test(url)) {
-      if (Array.isArray(root.data)) filterList(root, "data");
-      if (Array.isArray(root.query_list)) filterList(root, "query_list");
-      if (Array.isArray(root.data && root.data.query_list)) filterList(root.data, "query_list");
+      if (Array.isArray(root.data)) {
+        var hot = root.data.filter(function (item) { return item && (item.type === "hot_list_feed" || item.type === "hot_list_feed_video"); });
+        if (hot.length !== root.data.length) { root.data = hot; changed = true; }
+      }
+    } else if (/\/search\/preset_words/.test(url)) {
+      var words = root.preset_words && root.preset_words.words;
+      if (Array.isArray(words)) {
+        var general = words.filter(function (item) { return item && item.type === "general"; });
+        if (general.length !== words.length) { root.preset_words.words = general; changed = true; }
+      }
+    } else if (/\/search\/recommend_query/.test(url)) {
+      var queries = root.recommend_queries && root.recommend_queries.queries;
+      if (Array.isArray(queries)) {
+        var cleanQueries = queries.filter(function (item) { return item && !Object.prototype.hasOwnProperty.call(item, "ad_commercial_json"); });
+        if (cleanQueries.length !== queries.length) { root.recommend_queries.queries = cleanQueries; changed = true; }
+      }
     } else if (/\/next-render/.test(url)) {
       cleanNode(root, 0);
     }
