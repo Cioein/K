@@ -30,7 +30,7 @@
   try {
     var req = $request || {};
     var parsed = parseUrl(req.url);
-    if (!parsed || parsed.host !== "www.youtube.com" || parsed.path !== "/api/timedtext") {
+    if (!parsed || !/(^|\\.)youtube\\.com$/.test(parsed.host) || parsed.path !== "/api/timedtext") {
       finish({});
       return;
     }
@@ -40,10 +40,10 @@
     var fmt = String(parsed.query.fmt || "").toLowerCase();
     var target = String(parsed.query.tlang || "").toLowerCase();
     var english = /^en(?:[-_]|$)/.test(lang);
-    var englishAuto = english && kind === "asr";
+    var englishAuto = english;
     var chineseTarget = /^(zh|zh-cn|zh-hans|zh-hans-cn)$/.test(target);
 
-    if (!englishAuto && !(english && chineseTarget)) {
+    if (!englishAuto && !chineseTarget) {
       finish({});
       return;
     }
