@@ -1,9 +1,10 @@
 (function () {
   "use strict";
+
   var MAX_BODY = 1024 * 1024;
   var MAX_PARAGRAPHS = 24;
-  var MAX_PARALLEL = 4;
-  var TRANSLATE_BUDGET_MS = 6500;
+  var MAX_TRANSLATE_TEXT = 4200;
+  var TRANSLATE_TIMEOUT_MS = 5200;
 
   function hash(text) {
     var value = 2166136261;
@@ -13,6 +14,7 @@
     }
     return (value >>> 0).toString(16);
   }
+
   function canonical(url) {
     var pairs = [];
     url.searchParams.forEach(function (value, key) { pairs.push([key, value]); });
@@ -24,18 +26,27 @@
       return encodeURIComponent(pair[0]) + "=" + encodeURIComponent(pair[1]);
     }).join("&");
   }
+
   function decodeXml(text) {
     return String(text || "")
       .replace(/&#x([0-9a-f]+);/gi, function (_, hex) { return String.fromCharCode(parseInt(hex, 16)); })
       .replace(/&#(\d+);/g, function (_, num) { return String.fromCharCode(parseInt(num, 10)); })
-      .replace(/&lt;/g, "<").replace(/&gt;/g, ">")
-      .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
-      .replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&apos;/g, "'")
+      .replace(/&#39;/g, "'")
+      .replace(/&amp;/g, "&");
   }
+
   function escapeXml(text) {
-    return String(text || "").replace(/&/g, "&amp;").replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;").replace(/\r?\n/g, "&#x000A;");
+    return String(text || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/\r?\n/g, "&#x000A;");
   }
+
   function getParagraphText(inner) {
     var parts = [], match;
     var segment = /<s\b[^>]*>([\s\S]*?)<\/s>/gi;
@@ -43,6 +54,7 @@
     if (parts.length) return parts.join("").trim();
     return decodeXml(String(inner).replace(/<[^>]*>/g, "")).trim();
   }
+
   function readMeta() {
     try {
       var url = new URL($request.url);
@@ -55,22 +67,31 @@
       return meta;
     } catch (_) { return null; }
   }
+
+  function cacheKey(text, sourceLang, targetLang) {
+    return "yt_caption_cache_" + hash(sourceLang + "|" + targetLang + "|" + text);
+  }
+
   function readCache(text, sourceLang, targetLang) {
     try {
-      var raw = $prefs.valueForKey("yt_caption_cache_" + hash(sourceLang + "|" + targetLang + "|" + text));
+      var raw = $prefs.valueForKey(cacheKey(text, sourceLang, targetLang));
       if (!raw) return "";
       var item = JSON.parse(raw);
       if (!item || !item.expiresAt || Date.now() > item.expiresAt) return "";
       return item.text || "";
     } catch (_) { return ""; }
   }
+
   function writeCache(text, sourceLang, targetLang, translated) {
     if (!translated) return;
     try {
-      var key = "yt_caption_cache_" + hash(sourceLang + "|" + targetLang + "|" + text);
-      $prefs.setValueForKey(JSON.stringify({ text: translated, expiresAt: Date.now() + 21600000 }), key);
+      $prefs.setValueForKey(JSON.stringify({
+        text: translated,
+        expiresAt: Date.now() + 21600000
+      }), cacheKey(text, sourceLang, targetLang));
     } catch (_) {}
   }
+
   function parseTranslation(body) {
     var data = JSON.parse(body);
     if (!Array.isArray(data) || !Array.isArray(data[0])) return "";
@@ -78,45 +99,67 @@
     for (var i = 0; i < data[0].length; i++) {
       if (data[0][i] && typeof data[0][i][0] === "string") output += data[0][i][0];
     }
-    return output.trim();
+    return output;
   }
-  function translate(text, sourceLang, targetLang) {
-    var cached = readCache(text, sourceLang, targetLang);
-    if (cached) return Promise.resolve(cached);
-    var url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" +
-      encodeURIComponent(sourceLang || "auto") + "&tl=" + encodeURIComponent(targetLang) +
-      "&dt=t&q=" + encodeURIComponent(text);
-    var fetchPromise = $task.fetch({
-      url: url,
-      method: "GET",
-      headers: { "User-Agent": "Mozilla/5.0" }
-    }).then(function (response) {
-      if (!response || response.statusCode !== 200 || !response.body) return "";
-      var translated = parseTranslation(response.body);
-      if (translated) writeCache(text, sourceLang, targetLang, translated);
-      return translated;
-    }).catch(function () { return ""; });
-    return Promise.race([
-      fetchPromise,
-      new Promise(function (resolve) { setTimeout(function () { resolve(""); }, 4500); })
-    ]);
-  }
-  function runWorkers(items, sourceLang, targetLang) {
-    var results = new Array(items.length);
-    var next = 0;
-    var deadline = Date.now() + TRANSLATE_BUDGET_MS;
-    function worker() {
-      if (Date.now() >= deadline) return Promise.resolve();
-      var index = next++;
-      if (index >= items.length) return Promise.resolve();
-      return translate(items[index].text, sourceLang, targetLang).then(function (value) {
-        results[index] = value || "";
-        return worker();
-      });
+
+  function parseMarkedTranslations(text) {
+    var output = {}, match;
+    var marker = /@@QX(\d+)@@\s*([\s\S]*?)(?=@@QX\d+@@|$)/g;
+    while ((match = marker.exec(text)) !== null) {
+      var value = String(match[2] || "").trim();
+      if (value) output[Number(match[1])] = value;
     }
-    var workers = [];
-    for (var i = 0; i < Math.min(MAX_PARALLEL, items.length); i++) workers.push(worker());
-    return Promise.all(workers).then(function () { return results; });
+    return output;
+  }
+
+  function translateBatch(items, sourceLang, targetLang) {
+    var results = new Array(items.length);
+    var pending = [], lines = [], totalLength = 0;
+
+    for (var i = 0; i < items.length; i++) {
+      var cached = readCache(items[i].text, sourceLang, targetLang);
+      if (cached) {
+        results[i] = cached;
+        continue;
+      }
+      var line = "@@QX" + i + "@@ " + items[i].text;
+      if (totalLength + line.length > MAX_TRANSLATE_TEXT) break;
+      totalLength += line.length + 1;
+      lines.push(line);
+      pending.push({ index: i, text: items[i].text });
+    }
+
+    if (!pending.length) return Promise.resolve(results);
+
+    var request = $task.fetch({
+      url: "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" +
+        encodeURIComponent(sourceLang || "auto") + "&tl=" + encodeURIComponent(targetLang) + "&dt=t",
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+        "User-Agent": "Mozilla/5.0"
+      },
+      body: "q=" + encodeURIComponent(lines.join("\n"))
+    }).then(function (response) {
+      if (!response || response.statusCode !== 200 || !response.body) return;
+      var translatedText = parseTranslation(response.body);
+      var translated = parseMarkedTranslations(translatedText);
+      for (var j = 0; j < pending.length; j++) {
+        var item = pending[j];
+        var value = translated[item.index] || "";
+        if (value) {
+          results[item.index] = value;
+          writeCache(item.text, sourceLang, targetLang, value);
+        }
+      }
+    }).catch(function (error) {
+      console.log("YouTube caption translation request failed: " + String(error));
+    });
+
+    return Promise.race([
+      request,
+      new Promise(function (resolve) { setTimeout(resolve, TRANSLATE_TIMEOUT_MS); })
+    ]).then(function () { return results; });
   }
 
   try {
@@ -124,12 +167,14 @@
       $done();
       return;
     }
+
     var meta = readMeta();
     var body = $response.body;
     if (!meta || !body || body.length > MAX_BODY || body.indexOf("<p") === -1 || body.indexOf("</p>") === -1) {
       $done();
       return;
     }
+
     var paragraphs = [];
     var paragraphRegex = /<p\b([^>]*)>([\s\S]*?)<\/p>/gi;
     var match;
@@ -137,11 +182,13 @@
       var text = getParagraphText(match[2]);
       if (text) paragraphs.push({ text: text });
     }
+
     if (!paragraphs.length) {
       $done();
       return;
     }
-    runWorkers(paragraphs, meta.sourceLang || "en", meta.targetLang || "zh-CN").then(function (translations) {
+
+    translateBatch(paragraphs, meta.sourceLang || "en", meta.targetLang || "zh-CN").then(function (translations) {
       var index = 0;
       var modified = body.replace(paragraphRegex, function (whole, attrs, inner) {
         var text = getParagraphText(inner);
