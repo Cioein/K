@@ -1,7 +1,7 @@
 (function () {
   const url = ($request && $request.url) || "";
   const raw = $response && $response.body;
-  if (typeof raw !== "string" || !url) return $done({});
+  if (typeof raw !== "string" || !url || raw.length > 8 * 1024 * 1024) return $done({});
 
   const headers = ($request && $request.headers) || {};
   if (/\/amdc\/mobileDispatch/.test(url)) {
@@ -66,10 +66,10 @@
         }
       }
     } else if (/\/wp-json\/[a-zA-Z0-9_-]+\/(?:mp\/)?v\d+\/posts/.test(url)) {
-      const clean = node => {
-        if (!node || typeof node !== "object") return;
+      const clean = (node, depth) => {
+        if (!node || typeof node !== "object" || depth > 32) return;
         if (Array.isArray(node)) {
-          for (const item of node) clean(item);
+          for (const item of node) clean(item, depth + 1);
           return;
         }
         for (const key of Object.keys(node)) {
@@ -90,11 +90,11 @@
             node[key] = "0" + value.slice(1);
             changed = true;
           } else if (value && typeof value === "object") {
-            clean(value);
+            clean(value, depth + 1);
           }
         }
       };
-      clean(obj);
+      clean(obj, 0);
     } else if (url.includes("bp-api.bestv.com.cn/cms/api/audit/home/getCommonMixData")) {
       const data = obj.dt && obj.dt.data;
       if (data && typeof data === "object") {
