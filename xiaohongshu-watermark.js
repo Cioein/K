@@ -1,6 +1,12 @@
 (() => {
+  const responseBody = $response && $response.body;
+  if (!responseBody) {
+    $done({});
+    return;
+  }
+
   try {
-    const body = JSON.parse($response.body || "{}");
+    const body = JSON.parse(responseBody);
     let changed = 0;
 
     function walk(value) {
@@ -8,7 +14,8 @@
 
       if (
         value.media_save_config &&
-        typeof value.media_save_config === "object"
+        typeof value.media_save_config === "object" &&
+        !Array.isArray(value.media_save_config)
       ) {
         value.media_save_config.disable_watermark = true;
         changed++;
