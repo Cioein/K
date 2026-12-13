@@ -113,6 +113,8 @@ const otherUrls = {
 
 const handlerMap = {
 	removeHome: removeHome,
+	removeCards: removeCards,
+	removeTimeLine: removeTimeLine,
 	itemExtendHandler: itemExtendHandler,
 	removeVideoRemind: removeVideoRemind,
 	removeCheckin: removeCheckin,
