@@ -1,4 +1,3 @@
-try {
 const url = $request.url;
 const method = $request.method;
 const notifyTitle = "bilibili-json";
@@ -7,7 +6,6 @@ if (!$response.body) {
     // 有undefined的情况
     console.log(`$response.body为undefined:${url}`);
     $done({});
-    return;
 }
 if (method !== "GET") {
     $notification.post(notifyTitle, "method错误:", method);
@@ -143,7 +141,3 @@ function fixPos(arr) {
     }
 }
 
-} catch (error) {
-    console.log(`bilibili-json fallback: ${error}`);
-    $done({});
-}
