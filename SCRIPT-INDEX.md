@@ -42,7 +42,7 @@ This index describes the files currently present in the repository and whether t
 | WeChat link confirmation | [`weixin110-clean.js`](weixin110-clean.js) | 1 | Link-confirmation response handling |
 | X | [`x-clean.js`](x-clean.js) | 1 | Home timeline response cleanup |
 | Xiaohongshu | [`xiaohongshu-ad.js`](xiaohongshu-ad.js) | 1 | Home-feed ad cleanup |
-| Xiaohongshu | [`xiaohongshu-watermark.js`](xiaohongshu-watermark.js) | 1 | Image/video response processing |
+| Xiaohongshu | [`xiaohongshu-watermark.js`](xiaohongshu-watermark.js) | 0 (disabled) | Retained for review; disabled because the watermark flag has not been verified in a current response |
 | Ximalaya | [`ximalaya-clean.js`](ximalaya-clean.js) | 5 | Discovery and home response cleanup |
 | YouTube | [`youtube-enhance.js`](youtube-enhance.js) | 1 | Player response processing |
 | YouTube | [`youtube-feed-clean.js`](youtube-feed-clean.js) | 1 | Browse, search, next and Shorts response processing |
