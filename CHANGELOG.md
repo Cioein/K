@@ -29,6 +29,8 @@ Notable repository changes are recorded here. This is a maintenance log, not a g
 - Made the 123 Cloud Drive HTML cleanup pass through unchanged when an ad container cannot be balanced safely.
 - Narrowed Zhihu's generic `ad` marker check so false and empty values do not classify ordinary items as ads.
 - Added response-size and traversal-work bounds to the heavier response cleaners to avoid unbounded processing on unexpectedly large payloads.
+- Disabled the unverified Xiaohongshu watermark rewrite while retaining its script for future review; it no longer intercepts note-feed responses.
+- Replaced the bus API ad-flag text substitution with bounded JSON-aware updates to avoid altering matching text inside string values.
 - These changes were reviewed against the current Y2 references; they have not been verified against every live app response or on a physical device.
 
 ## Earlier history
