@@ -2,16 +2,27 @@
 
 # Quantumult X · K
 
-**轻量、可维护、以稳定为先的 Quantumult X 重写集合**
+**轻量 · 模块化 · 稳定优先的 Quantumult X 重写集合**
+
+![GitHub last commit](https://img.shields.io/github/last-commit/Cioein/K?style=flat-square&label=updated) ![GitHub repo size](https://img.shields.io/github/repo-size/Cioein/K?style=flat-square&label=repo%20size) ![GitHub language](https://img.shields.io/github/languages/top/Cioein/K?style=flat-square)
 
 围绕常用 iOS 应用整理的 MITM 重写与辅助脚本。  
 尽量减少不必要的外部脚本依赖，优先保证正常功能与网络请求稳定。
 
-[直接获取 Y2.conf](https://raw.githubusercontent.com/Cioein/K/main/Y2.conf) · [查看脚本目录](https://github.com/Cioein/K) · [更新记录](https://github.com/Cioein/K/commits/main)
+[直接获取 Y2.conf](https://raw.githubusercontent.com/Cioein/K/main/Y2.conf) · [脚本索引](SCRIPT-INDEX.md) · [更新日志](CHANGELOG.md) · [版本说明](VERSION.md)
 
 </div>
 
 ---
+
+## 项目导航
+
+| 文档 | 内容 |
+|---|---|
+| [脚本索引](SCRIPT-INDEX.md) | 按应用查看脚本、用途和当前 Y2 引用状态 |
+| [更新日志](CHANGELOG.md) | 记录重要脚本与配置变更 |
+| [版本说明](VERSION.md) | 当前开发状态与兼容性约定 |
+| [提交历史](https://github.com/Cioein/K/commits/main) | 查看每次代码变更 |
 
 ## 快速使用
 
@@ -48,6 +59,19 @@
 
 脚本文件名用于标识用途，具体匹配范围以 Y2.conf 中的规则为准。
 
+## 目录结构
+
+```text
+K/
+├── Y2.conf                    # 当前 Quantumult X 重写配置
+├── Y2-pre-native-deps.conf    # 配置回滚快照
+├── *-clean.js                 # 按应用拆分的处理脚本
+├── SCRIPT-INDEX.md            # 脚本索引
+├── CHANGELOG.md               # 更新日志
+├── VERSION.md                 # 版本与兼容性说明
+└── README.md                  # 项目入口
+```
+
 ## 设计原则
 
 - **稳定优先**：尽量只处理明确的广告或推广字段，不随意改动正常内容。
@@ -63,6 +87,10 @@
 - `*-clean.js`：各应用的响应处理脚本。
 - `server_location_v4.js`：IP 地理位置辅助脚本。
 - `youtube-caption-*-v2.js`：暂存的字幕实验脚本，当前未由 Y2.conf 启用。
+
+## 维护状态
+
+本仓库目前采用持续更新的开发分支，尚未发布正式语义化版本。脚本是否启用以当前 `Y2.conf` 为准；仓库中存在但未被引用的文件不代表已经启用。语法检查和模拟数据测试不能替代真实设备与实际接口验证。
 
 ## 更新与反馈
 
