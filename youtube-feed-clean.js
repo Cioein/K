@@ -121,25 +121,27 @@
     }
     return {bytes:changed?concat(out):bytes,changed:changed};
   }
+  var visitedJSONNodes=0;
   function cleanJSON(node,depth){
     if(!node||typeof node!=="object"||depth>18)return false;
+    if(++visitedJSONNodes>50000)throw new Error("feed JSON node limit");
     var changed=false;
     var drop={adPlacements:1,adSlots:1,playerAds:1,displayAdRenderer:1,instreamVideoAdRenderer:1,adSlotRenderer:1,adBreakServiceRenderer:1,promotedVideoRenderer:1,compactPromotedVideoRenderer:1,promotedSparklesTextSearchRenderer:1};
     if(Array.isArray(node)){
       for(var i=node.length-1;i>=0;i--){
         var item=node[i],keys=item&&typeof item==="object"?Object.keys(item):[];
-        var ad=keys.some(function(k){return !!drop[k];});
+        var ad=keys.some(function(k){return Object.prototype.hasOwnProperty.call(drop,k);});
         if(ad){node.splice(i,1);changed=true;}else if(cleanJSON(item,depth+1))changed=true;
       }
       return changed;
     }
     Object.keys(node).forEach(function(k){
-      if(drop[k]){delete node[k];changed=true;return;}
+      if(Object.prototype.hasOwnProperty.call(drop,k)){delete node[k];changed=true;return;}
       var v=node[k];
       if(Array.isArray(v)){
         for(var i=v.length-1;i>=0;i--){
           var item=v[i],keys=item&&typeof item==="object"?Object.keys(item):[];
-          if(keys.some(function(x){return !!drop[x];})){v.splice(i,1);changed=true;}
+          if(keys.some(function(x){return Object.prototype.hasOwnProperty.call(drop,x);})){v.splice(i,1);changed=true;}
           else if(cleanJSON(item,depth+1))changed=true;
         }
       }else if(v&&typeof v==="object"&&cleanJSON(v,depth+1))changed=true;
@@ -151,6 +153,7 @@
     if(typeof raw==="string"&&raw){
       if(raw.length>MAX_BYTES)return $done({});
       var json=JSON.parse(raw);
+      visitedJSONNodes=0;
       return cleanJSON(json,0)?$done({body:JSON.stringify(json)}):$done({});
     }
     var buffer=$response&&$response.bodyBytes;
