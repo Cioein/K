@@ -8,28 +8,32 @@
   const data = obj && obj.data;
 
   try {
+    const adFields = {
+      start_date: "2030-12-24 00:00:00",
+      end_date: "2030-12-24 23:59:59",
+      unix_start_date: "1924272000",
+      unix_end_date: "1924358399",
+      is_show_ad: "0"
+    };
+    const applyAdFields = target => {
+      let updated = false;
+      for (const key of Object.keys(adFields)) {
+        if (target[key] !== adFields[key]) {
+          target[key] = adFields[key];
+          updated = true;
+        }
+      }
+      return updated;
+    };
+
     if (/\/util\/loading/.test(url) && Array.isArray(data)) {
       for (const item of data) {
-        if (!item || typeof item !== "object") continue;
-        Object.assign(item, {
-          start_date: "2030-12-24 00:00:00",
-          end_date: "2030-12-24 23:59:59",
-          unix_start_date: "1924272000",
-          unix_end_date: "1924358399",
-          is_show_ad: "0"
-        });
+        if (item && typeof item === "object") changed = applyAdFields(item) || changed;
       }
-      changed = data.length > 0;
     } else if (/advert_distribution\/get_all_advertise/.test(url) && data && typeof data === "object") {
-      Object.assign(data, {
-        start_date: "2030-12-24 00:00:00",
-        end_date: "2030-12-24 23:59:59",
-        unix_start_date: "1924272000",
-        unix_end_date: "1924358399",
-        is_show_ad: "0"
-      });
-      changed = true;
+      changed = applyAdFields(data) || changed;
     } else if (/^https?:\/\/homepage-api\.smzdm\.com\/v3\/home/.test(url) && Array.isArray(data && data.component)) {
+/.test(url) && Array.isArray(data && data.component)) {
       const components = [];
       for (const item of data.component) {
         if (!item || item.zz_type === "top_banner" || item.zz_type === "hongbao") {
