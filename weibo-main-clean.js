@@ -27,6 +27,7 @@ let mainConfig = {
 	removeInterestFriendInTopic: false,
 	removeInterestTopic: false,
 	removeUnfollowTopic: true,
+	removeUnusedPart: true,
 	removeInterestUser: false,
 
 	removeLvZhou: false,
@@ -40,7 +41,7 @@ try {
 	if (storeMainConfig) {
 		const savedConfig = JSON.parse(storeMainConfig);
 		if (!savedConfig || typeof savedConfig !== 'object' || Array.isArray(savedConfig)) throw new Error('invalid mainConfig');
-		mainConfig = savedConfig;
+		Object.assign(mainConfig, savedConfig);
 	}
 } catch (error) {
 	console.log('微博主脚本：主配置读取失败，使用默认配置');
@@ -76,7 +77,7 @@ try {
 	if (storeItemMenusConfig) {
 		const savedConfig = JSON.parse(storeItemMenusConfig);
 		if (!savedConfig || typeof savedConfig !== 'object' || Array.isArray(savedConfig)) throw new Error('invalid itemMenusConfig');
-		itemMenusConfig = savedConfig;
+		Object.assign(itemMenusConfig, savedConfig);
 	}
 } catch (error) {
 	console.log('微博主脚本：菜单配置读取失败，使用默认配置');
