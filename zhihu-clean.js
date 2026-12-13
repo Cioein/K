@@ -80,9 +80,9 @@
   try {
     if (/\/settings\/blocked_users(?:\/|\?|$)/.test(url) || /\/people\//.test(url) || /\/root\/tab\/v2/.test(url)) return $done({});
     if (/\/topstory\/recommend|\/questions\/\d+\/feeds?/.test(url)) {
+      if (/\/questions\/\d+\/feeds?/.test(url) && Object.prototype.hasOwnProperty.call(root, "ad_info")) { delete root.ad_info; changed = true; }
       if (Array.isArray(root.data)) filterList(root, "data");
       if (root.data && typeof root.data === "object" && Array.isArray(root.data.data)) filterList(root.data, "data");
-      if (Array.isArray(root.data)) root.data.forEach(function (x) { cleanNode(x, 0); });
     } else if (/\/answers\/v2\/\d+|\/articles\/v\d\/\d+/.test(url)) {
       cleanNode(root, 0);
       if (root.data && typeof root.data === "object" && Object.prototype.hasOwnProperty.call(root.data, "third_business")) {
