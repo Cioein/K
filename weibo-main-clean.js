@@ -46,8 +46,11 @@ let mainConfig = {
 	tabIconPath: ''							//配置图标路径
 };
 try {
-	if (storeMainConfig) mainConfig = JSON.parse(storeMainConfig);
-	if (!mainConfig || typeof mainConfig !== 'object' || Array.isArray(mainConfig)) throw new Error('invalid mainConfig');
+	if (storeMainConfig) {
+		const savedConfig = JSON.parse(storeMainConfig);
+		if (!savedConfig || typeof savedConfig !== 'object' || Array.isArray(savedConfig)) throw new Error('invalid mainConfig');
+		mainConfig = savedConfig;
+	}
 } catch (error) {
 	console.log('微博主脚本：主配置读取失败，使用默认配置');
 }
@@ -80,8 +83,11 @@ let itemMenusConfig = {
 	mblog_menus_home: true					//返回首页
 };
 try {
-	if (storeItemMenusConfig) itemMenusConfig = JSON.parse(storeItemMenusConfig);
-	if (!itemMenusConfig || typeof itemMenusConfig !== 'object' || Array.isArray(itemMenusConfig)) throw new Error('invalid itemMenusConfig');
+	if (storeItemMenusConfig) {
+		const savedConfig = JSON.parse(storeItemMenusConfig);
+		if (!savedConfig || typeof savedConfig !== 'object' || Array.isArray(savedConfig)) throw new Error('invalid itemMenusConfig');
+		itemMenusConfig = savedConfig;
+	}
 } catch (error) {
 	console.log('微博主脚本：菜单配置读取失败，使用默认配置');
 }
