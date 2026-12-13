@@ -116,16 +116,46 @@
       },
       body: "q=" + encodeURIComponent(lines.join("\n"))
     }).then(function (response) {
-      if (!response || response.statusCode !== 200 || !response.body) return;
-      var marked = parseMarked(parseGoogle(response.body));
+      var marked = {};
+      if (response && response.statusCode === 200 && response.body) {
+        try { marked = parseMarked(parseGoogle(response.body)); } catch (_) {}
+      }
+
+      var fallbackItems = [];
       for (var j = 0; j < missing.length; j++) {
         var item = missing[j];
         var value = marked[item.index] || "";
         if (value) {
           result[item.index] = value;
           putCache(item.text, source, value);
+        } else if (fallbackItems.length < 8) {
+          fallbackItems.push(item);
         }
       }
+
+      var cursor = 0;
+      function fallbackNext() {
+        var group = fallbackItems.slice(cursor, cursor + 3);
+        cursor += 3;
+        if (!group.length) return Promise.resolve();
+        return Promise.all(group.map(function (item) {
+          var url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" +
+            encodeURIComponent(source || "en") + "&tl=" + TARGET + "&dt=t&q=" +
+            encodeURIComponent(item.text);
+          return $task.fetch({ url: url, method: "GET", headers: { "Accept": "application/json" } })
+            .then(function (fallbackResponse) {
+              if (!fallbackResponse || fallbackResponse.statusCode !== 200 || !fallbackResponse.body) return;
+              var translated = parseGoogle(fallbackResponse.body);
+              if (translated) {
+                result[item.index] = translated;
+                putCache(item.text, source, translated);
+              }
+            }).catch(function (error) {
+              console.log("YT caption v2 fallback failed: " + String(error));
+            });
+        })).then(fallbackNext);
+      }
+      return fallbackNext();
     }).catch(function (error) {
       console.log("YT caption v2 translate failed: " + String(error));
     });
