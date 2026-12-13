@@ -22,7 +22,7 @@
 
       const nested = content.content;
       if (nested && typeof nested === "object" && !Array.isArray(nested) &&
-          nested.promotion && typeof nested.promotion === "object") return true;
+          nested.promotion !== undefined && nested.promotion !== null && nested.promotion !== false) return true;
 
       return false;
     };
