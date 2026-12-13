@@ -12,8 +12,8 @@
   }
   if (/\/commercial_api.*launch_v2/.test(url) && /api\.zhihu\.com/.test(url)) {
     const body = raw
-      .replace(/img_play_duration\\\\":\\d+/g, 'img_play_duration":0')
-      .replace(/launch_timeout\\\\":\\d+/g, 'launch_timeout":0');
+      .replace(/img_play_duration\\\\":\d+/g, 'img_play_duration":0')
+      .replace(/launch_timeout\\\\":\d+/g, 'launch_timeout":0');
     if (body !== raw) return $done({ body });
   }
 
