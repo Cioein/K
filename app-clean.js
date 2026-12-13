@@ -53,18 +53,35 @@
         }
       }
     } else if (/\/wp-json\/[a-zA-Z0-9_-]+\/(?:mp\/)?v\d+\/posts/.test(url)) {
-      let body = raw;
-      const pairs = [
-        [/"excitationAd":"\d"/g, '"excitationAd":"0"'],
-        [/"Ad":"\d"/g, '"Ad":"0"'],
-        [/"ad":true/g, '"ad":false'],
-        [/"AdId":"[^"]*"/g, '"AdId":""'],
-        [/"adid":"[^"]*"/g, '"adid":""'],
-        [/"fr_videp_if":"1/g, '"fr_videp_if":"0'],
-        [/adunit[^"]*/g, ""]
-      ];
-      for (const [pattern, replacement] of pairs) body = body.replace(pattern, replacement);
-      if (body !== raw) return $done({ body });
+      const clean = node => {
+        if (!node || typeof node !== "object") return;
+        if (Array.isArray(node)) {
+          for (const item of node) clean(item);
+          return;
+        }
+        for (const key of Object.keys(node)) {
+          const value = node[key];
+          if (key.toLowerCase() === "adunit") {
+            delete node[key];
+            changed = true;
+          } else if ((key === "excitationAd" || key === "Ad") && typeof value === "string" && /^\d$/.test(value) && value !== "0") {
+            node[key] = "0";
+            changed = true;
+          } else if (key === "ad" && value === true) {
+            node[key] = false;
+            changed = true;
+          } else if ((key === "AdId" || key === "adid") && typeof value === "string" && value !== "") {
+            node[key] = "";
+            changed = true;
+          } else if (key === "fr_videp_if" && typeof value === "string" && value.charAt(0) === "1") {
+            node[key] = "0" + value.slice(1);
+            changed = true;
+          } else if (value && typeof value === "object") {
+            clean(value);
+          }
+        }
+      };
+      clean(obj);
     } else if (url.includes("bp-api.bestv.com.cn/cms/api/audit/home/getCommonMixData")) {
       const data = obj.dt && obj.dt.data;
       if (data && typeof data === "object") {
@@ -81,7 +98,7 @@
       let body = raw;
       body = body.replace(/sday":"[^"]*"/g, 'sday":"2029-12-01 00:00:00"');
       body = body.replace(/eday":"[^"]*"/g, 'eday":"2029-12-30 00:00:00"');
-      body = body.replace(/intval":\d/g, 'intval":0');
+      body = body.replace(/intval":\d+/g, 'intval":0');
       if (body !== raw) return $done({ body });
     } else if (url.includes("cupid.iqiyi.com/mixer")) {
       if (obj && Object.prototype.hasOwnProperty.call(obj, "adSlots")) {
