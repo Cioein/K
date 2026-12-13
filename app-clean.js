@@ -55,8 +55,8 @@
     } else if (/\/wp-json\/[a-zA-Z0-9_-]+\/(?:mp\/)?v\d+\/posts/.test(url)) {
       let body = raw;
       const pairs = [
-        [/"excitationAd":"\\d"/g, '"excitationAd":"0"'],
-        [/"Ad":"\\d"/g, '"Ad":"0"'],
+        [/"excitationAd":"\d"/g, '"excitationAd":"0"'],
+        [/"Ad":"\d"/g, '"Ad":"0"'],
         [/"ad":true/g, '"ad":false'],
         [/"AdId":"[^"]*"/g, '"AdId":""'],
         [/"adid":"[^"]*"/g, '"adid":""'],
