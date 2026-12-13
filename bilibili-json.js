@@ -30,8 +30,8 @@
         if (filtered.length !== data.tab.length) {
           data.tab = filtered;
           changed = true;
+          changed = fixPos(data.tab) || changed;
         }
-        changed = fixPos(data.tab) || changed;
       }
 
       if (Array.isArray(data.top)) {
@@ -39,8 +39,8 @@
         if (filtered.length !== data.top.length) {
           data.top = filtered;
           changed = true;
+          changed = fixPos(data.top) || changed;
         }
-        changed = fixPos(data.top) || changed;
       }
 
       if (Array.isArray(data.bottom)) {
@@ -54,8 +54,8 @@
         if (filtered.length !== data.bottom.length) {
           data.bottom = filtered;
           changed = true;
+          changed = fixPos(data.bottom) || changed;
         }
-        changed = fixPos(data.bottom) || changed;
       }
     } else if (url.includes("/x/v2/search/square")) {
       if (Array.isArray(data)) {
