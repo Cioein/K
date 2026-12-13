@@ -240,15 +240,6 @@ function removeRepost(data) {
 	return data;
 }
 
-function isLiveRecommendation(item) {
-  if (!item || typeof item !== 'object') return false;
-  const category = item.category || '';
-  if (category !== 'card' && category !== 'group') return false;
-  let raw = '';
-  try { raw = JSON.stringify(item); } catch (e) { return false; }
-  return raw.includes('直播推荐') || raw.includes('热门直播推荐');
-}
-
 function removeMain(data) {
   if (!Array.isArray(data.items)) {
     return data;
@@ -259,7 +250,7 @@ function removeMain(data) {
       newItems.push(item);
       continue;
     }
-    if (checkJunkTopic(item) || isLiveRecommendation(item)) {
+    if (checkJunkTopic(item)) {
       continue;
     }
 
@@ -267,20 +258,6 @@ function removeMain(data) {
 
     if (isAd(src)) {
       continue;
-    }
-
-    if (src && typeof src === 'object' && src.pic_infos && typeof src.pic_infos === 'object') {
-      for (let key in src.pic_infos) {
-        const picture = src.pic_infos[key];
-        const originalUrl = picture?.original?.url;
-        if (typeof originalUrl !== 'string') continue;
-        const highUrl = originalUrl.replace("orh1080", "oslarge");
-        for (const size of ['largest', 'thumbnail', 'large', 'middleplus', 'mw2000', 'bmiddle']) {
-          if (picture[size] && typeof picture[size] === 'object') {
-            picture[size].url = highUrl;
-          }
-        }
-      }
     }
 
     if (src?.extend_info?.shopwindow_cards) {
