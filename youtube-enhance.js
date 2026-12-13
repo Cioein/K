@@ -1,9 +1,7 @@
 (function () {
   "use strict";
 
-  var TARGET_LANG = "zh-Hans";
-  var TARGET_NAME = "中文（简体）";
-  var TRANSLATED_NAME = "中文（自动翻译）";
+  var MAX_BYTES = 4 * 1024 * 1024;
 
   function readVarint(data, pos) {
     var value = 0, multiplier = 1;
@@ -40,7 +38,7 @@
       var tag = readVarint(data, pos);
       pos = tag.pos;
       var number = Math.floor(tag.value / 8), wire = tag.value % 8;
-      if (!number) throw new Error("invalid protobuf field");
+      if (!number || number > 536870911) throw new Error("invalid protobuf field");
       var field = { number: number, wire: wire, value: null, payload: null };
       if (wire === 0) {
         var scalar = readVarintAny(data, pos);
@@ -91,15 +89,52 @@
     return concat([encodeVarint(number * 8 + 2), encodeVarint(payload.length), payload]);
   }
 
-  function varintField(number, value) {
-    return concat([encodeVarint(number * 8), encodeVarint(value)]);
+  function ascii(bytes, limit) {
+    var out = "";
+    var end = Math.min(bytes.length, limit || bytes.length);
+    for (var i = 0; i < end; i++) {
+      if (bytes[i] < 32 || bytes[i] > 126) return "";
+      out += String.fromCharCode(bytes[i]);
+    }
+    return out;
   }
 
-  function updatePlaybackTracking(payload) {
+  function hasField(fields, number, wire) {
+    for (var i = 0; i < fields.length; i++) {
+      if (fields[i].number === number && fields[i].wire === wire) return true;
+    }
+    return false;
+  }
+
+  function isPlayerStatus(payload) {
+    var fields = parseFields(payload);
+    for (var i = 0; i < fields.length; i++) {
+      var f = fields[i];
+      if (f.number === 1 && f.wire === 2 && f.payload) {
+        var status = ascii(f.payload, 64);
+        return /^(OK|ERROR|LOGIN_REQUIRED|UNPLAYABLE|LIVE_STREAM_OFFLINE|AGE_CHECK_REQUIRED|CONTENT_CHECK_REQUIRED|ERROR_PROCESSING)$/.test(status);
+      }
+    }
+    return false;
+  }
+
+  function isTrackingURL(payload) {
+    var fields = parseFields(payload);
+    for (var i = 0; i < fields.length; i++) {
+      var f = fields[i];
+      if (f.number === 1 && f.wire === 2 && f.payload) {
+        var url = ascii(f.payload, 8);
+        return url.indexOf("https://") === 0 || url.indexOf("http://") === 0;
+      }
+    }
+    return false;
+  }
+
+  function cleanPlaybackTracking(payload) {
     var fields = parseFields(payload), output = [], changed = false;
     for (var i = 0; i < fields.length; i++) {
       var f = fields[i];
-      if (f.number === 18 && f.wire === 2) {
+      if (f.number === 18 && f.wire === 2 && f.payload && isTrackingURL(f.payload)) {
         changed = true;
       } else {
         output.push(f.raw);
@@ -108,31 +143,70 @@
     return { body: changed ? concat(output) : payload, changed: changed };
   }
 
+  function isPlayerResponse(fields) {
+    var status = null;
+    for (var i = 0; i < fields.length; i++) {
+      if (fields[i].number === 2 && fields[i].wire === 2) {
+        status = fields[i];
+        break;
+      }
+    }
+    if (!status || !isPlayerStatus(status.payload)) return false;
+
+    var hasPlayerAnchor = hasField(fields, 9, 2) ||
+      hasField(fields, 10, 2) ||
+      hasField(fields, 4, 2);
+    return hasPlayerAnchor;
+  }
+
   function processProtobuf(buffer) {
-    var fields = parseFields(buffer), output = [], changed = false;
+    var fields = parseFields(buffer);
+    if (!isPlayerResponse(fields)) return null;
+
+    var output = [], changed = false;
     for (var i = 0; i < fields.length; i++) {
       var f = fields[i];
+
       if ((f.number === 7 || f.number === 68) && f.wire === 2) {
         changed = true;
-      } else if (f.number === 9 && f.wire === 2) {
-        var tracking = updatePlaybackTracking(f.payload);
-        output.push(lengthField(9, tracking.body));
-        changed = changed || tracking.changed;
-      } else {
-        output.push(f.raw);
+        continue;
       }
+
+      if (f.number === 9 && f.wire === 2 && f.payload) {
+        var tracking = cleanPlaybackTracking(f.payload);
+        if (tracking.changed) {
+          output.push(lengthField(9, tracking.body));
+          changed = true;
+        } else {
+          output.push(f.raw);
+        }
+        continue;
+      }
+
+      output.push(f.raw);
     }
     return changed ? concat(output) : null;
   }
 
   function processJSON(text) {
-    var root = JSON.parse(text), changed = false;
+    var root = JSON.parse(text);
+    if (!root || typeof root !== "object" || Array.isArray(root)) return null;
+
+    var hasPlayerShape = !!root.playabilityStatus &&
+      (root.streamingData || root.videoDetails || root.captions);
+    if (!hasPlayerShape) return null;
+
+    var changed = false;
     if (Array.isArray(root.adPlacements) && root.adPlacements.length) {
       root.adPlacements = [];
       changed = true;
     }
     if (Array.isArray(root.adSlots) && root.adSlots.length) {
       root.adSlots = [];
+      changed = true;
+    }
+    if (Array.isArray(root.playerAds) && root.playerAds.length) {
+      root.playerAds = [];
       changed = true;
     }
     if (root.playbackTracking && root.playbackTracking.pageadViewthroughconversion) {
@@ -147,9 +221,10 @@
       $done();
       return;
     }
+
     if ($response.bodyBytes) {
       var input = new Uint8Array($response.bodyBytes);
-      if (!input.length || input.length > 4 * 1024 * 1024) {
+      if (!input.length || input.length > MAX_BYTES) {
         $done();
         return;
       }
@@ -161,11 +236,13 @@
       }
       return;
     }
-    if (typeof $response.body === "string" && $response.body.length) {
+
+    if (typeof $response.body === "string" && $response.body.length && $response.body.length <= MAX_BYTES) {
       var jsonBody = processJSON($response.body);
       $done(jsonBody || undefined);
       return;
     }
+
     $done();
   } catch (error) {
     console.log("YouTube enhance passthrough: " + String(error));
