@@ -1,0 +1,7 @@
+(function(){
+"use strict";
+var AD_KEYS={adPlacements:1,adSlots:1,playerAds:1,displayAdRenderer:1,instreamVideoAdRenderer:1,adSlotRenderer:1,adBreakServiceRenderer:1,promotedVideoRenderer:1,compactPromotedVideoRenderer:1,promotedSparklesTextSearchRenderer:1};
+function isAd(x){if(!x||typeof x!=="object")return false;var k=Object.keys(x);for(var i=0;i<k.length;i++)if(AD_KEYS[k[i]])return true;var t=[x.adType,x.ad_type,x.type,x.rendererType].filter(function(v){return typeof v==="string"}).join(" ").toLowerCase();return /(^|[_ -])(ad|ads|advert|promoted|sponsored)([_ -]|$)/.test(t)||x.isAd===true||x.is_ad===1;}
+function walk(o,d){if(!o||typeof o!=="object"||d>18)return false;var c=false;Object.keys(o).forEach(function(k){var v=o[k];if(AD_KEYS[k]){delete o[k];c=true;return;}if(Array.isArray(v)){var n=v.filter(function(x){return !isAd(x);});if(n.length!==v.length){o[k]=n;c=true;}o[k].forEach(function(x){if(walk(x,d+1))c=true;});}else if(v&&typeof v==="object"){if(isAd(v)){delete o[k];c=true;}else if(walk(v,d+1))c=true;}});return c;}
+try{if(!$response)return $done({});if(typeof $response.body==="string"){if($response.body.length>8*1024*1024)return $done({});var j=JSON.parse($response.body),c=walk(j,0);return $done(c?{body:JSON.stringify(j)}:{});}/* iOS protobuf payloads are preserved rather than guessed at. */$done({});}catch(e){$done({});}
+})();
