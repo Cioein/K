@@ -440,24 +440,21 @@ function removePage(data) {
 }
 
 function removeCards(data) {
-	if (!data.cards) {
-		return;
+	if (!data || !Array.isArray(data.cards)) {
+		return data;
 	}
 	let newCards = [];
 	for (const card of data.cards) {
-		let cardGroup = card.card_group;
-		if (cardGroup && cardGroup.length > 0) {
-			let newGroup = [];
-			for (const group of cardGroup) {
-				let cardType = group.card_type;
-				if (cardType !== 118) {
-					newGroup.push(group);
-				}
-			}
-			card.card_group = newGroup;
+		if (!card || typeof card !== 'object') {
+			newCards.push(card);
+			continue;
+		}
+		const cardGroup = card.card_group;
+		if (Array.isArray(cardGroup) && cardGroup.length > 0) {
+			card.card_group = cardGroup.filter(group => !group || group.card_type !== 118);
 			newCards.push(card);
 		} else {
-			let cardType = card.card_type;
+			const cardType = card.card_type;
 			if ([9, 165].indexOf(cardType) > -1) {
 				if (!isAd(card.mblog)) {
 					newCards.push(card);
@@ -468,6 +465,7 @@ function removeCards(data) {
 		}
 	}
 	data.cards = newCards;
+	return data;
 }
 
 
@@ -501,13 +499,14 @@ function isBlock(data) {
 }
 
 function removeTimeLine(data) {
+	if (!data || typeof data !== 'object') return data;
 	for (const s of ["ad", "advertises", "trends"]) {
 		if (data[s]) {
 			delete data[s];
 		}
 	}
-	if (!data.statuses) {
-		return;
+	if (!Array.isArray(data.statuses)) {
+		return data;
 	}
 	let newStatuses = [];
 	for (const s of data.statuses) {
