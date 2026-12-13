@@ -3,7 +3,7 @@ let body = $response.body;
 let resp_data;
 
 try {
-  if (!body) {
+  if (typeof body !== "string" || !body || body.length > 8 * 1024 * 1024) {
     $done({});
     return;
   }
