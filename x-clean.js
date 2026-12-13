@@ -1,72 +1,61 @@
-/*
- * X (Twitter) home timeline ad filter for Quantumult X.
- * Removes only timeline entries with explicit promoted/ad metadata.
- */
-const response = $response;
-if (!response || typeof response.body !== "string" || !response.body) {
-  $done({});
-} else {
+(() => {
+  const raw = $response && $response.body;
+  if (typeof raw !== "string" || !raw) return $done({});
+  if (raw.length > 8 * 1024 * 1024) return $done({});
+
   try {
-    const data = JSON.parse(response.body);
+    const root = JSON.parse(raw);
     let removed = 0;
+    const timelineKeys = new Set(["entries", "instructions", "home_timeline", "timeline", "tweets"]);
 
-    const marked = (v) => v === true || v === 1 || v === "true";
+    const marked = value => value === true || value === 1 || value === "1" || value === "true";
+    const present = value => value !== undefined && value !== null;
 
-    const isPromoted = (item) => {
+    const isPromoted = item => {
       if (!item || typeof item !== "object" || Array.isArray(item)) return false;
+      if (marked(item.is_promoted) || marked(item.is_ad) ||
+          marked(item.is_sponsored) || marked(item.promoted)) return true;
+      if (present(item.promoted_content) || present(item.promotedMetadata) ||
+          present(item.promoted_metadata)) return true;
 
-      if (
-        marked(item.is_promoted) ||
-        marked(item.is_ad) ||
-        marked(item.is_sponsored) ||
-        marked(item.promoted)
-      ) return true;
-
-      if (item.promoted_content !== undefined && item.promoted_content !== null) return true;
-      if (item.promotedMetadata !== undefined && item.promotedMetadata !== null) return true;
-      if (item.promoted_metadata !== undefined && item.promoted_metadata !== null) return true;
-
-      const legacy = item.tweet || item.status || item.content;
-      if (legacy && typeof legacy === "object" && !Array.isArray(legacy)) {
-        if (
-          marked(legacy.is_promoted) ||
-          marked(legacy.is_ad) ||
-          legacy.promoted_content !== undefined && legacy.promoted_content !== null ||
-          legacy.promotedMetadata !== undefined && legacy.promotedMetadata !== null
-        ) return true;
+      const nested = item.tweet || item.status || item.content;
+      if (nested && typeof nested === "object" && !Array.isArray(nested)) {
+        if (marked(nested.is_promoted) || marked(nested.is_ad) ||
+            marked(nested.is_sponsored) ||
+            present(nested.promoted_content) ||
+            present(nested.promotedMetadata) ||
+            present(nested.promoted_metadata)) return true;
       }
-
       return false;
     };
 
-    const clean = (value) => {
+    const walk = (value, inTimeline, depth) => {
+      if (!value || typeof value !== "object" || depth > 40) return;
       if (Array.isArray(value)) {
-        const kept = [];
-        for (const item of value) {
-          if (isPromoted(item)) {
+        for (let i = value.length - 1; i >= 0; i--) {
+          const item = value[i];
+          if (inTimeline && isPromoted(item)) {
+            value.splice(i, 1);
             removed++;
-            continue;
+          } else {
+            walk(item, inTimeline, depth + 1);
           }
-          kept.push(clean(item));
         }
-        return kept;
+        return;
       }
 
-      if (value && typeof value === "object") {
-        for (const key of Object.keys(value)) {
-          value[key] = clean(value[key]);
+      for (const key of Object.keys(value)) {
+        const child = value[key];
+        const timelineScope = inTimeline || timelineKeys.has(key);
+        if (child && typeof child === "object") {
+          walk(child, timelineScope, depth + 1);
         }
       }
-      return value;
     };
 
-    const result = clean(data);
-    if (removed > 0) {
-      $done({ body: JSON.stringify(result) });
-    } else {
-      $done({});
-    }
-  } catch (e) {
-    $done({});
+    walk(root, false, 0);
+    return removed ? $done({ body: JSON.stringify(root) }) : $done({});
+  } catch (_) {
+    return $done({});
   }
-}
+})();
