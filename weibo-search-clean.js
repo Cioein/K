@@ -1,4 +1,4 @@
-let url = $request.url;
+let url = ($request && $request.url) || "";
 let body = $response.body;
 let resp_data;
 
@@ -8,11 +8,15 @@ try {
     return;
   }
   resp_data = JSON.parse(body);
+  if (!resp_data || typeof resp_data !== "object" || Array.isArray(resp_data)) {
+    $done({});
+    return;
+  }
 
   if (url.includes("/search/finder?")) {
     console.log('进入发现页...');
 
-    if (Array.isArray(resp_data.channelInfo.channels)) {
+    if (resp_data.channelInfo && Array.isArray(resp_data.channelInfo.channels)) {
       resp_data.channelInfo.channels = [];
     }
     if (resp_data.header?.data?.items) {
@@ -34,26 +38,40 @@ try {
     }
   }
 
-  if (url.includes("/2/page?") && resp_data.cards && resp_data.cards[0].card_group) {
-    resp_data.cards[0].card_group = resp_data.cards[0].card_group.filter(group => group.promotion == null);
+  if (url.includes("/2/page?") && Array.isArray(resp_data.cards) &&
+      resp_data.cards[0] && Array.isArray(resp_data.cards[0].card_group)) {
+    resp_data.cards[0].card_group = resp_data.cards[0].card_group.filter(group => !group || group.promotion == null);
     console.log('处理微博热搜页面广告结束💕💕');
   }
 
   if (url.includes("/2/flowpage?")) {
 
     resp_data.pageHeader = {};
-    for (let subItem of resp_data.items) {
-      if (subItem.itemId === "hotword") {
-        subItem.items = subItem.items.filter(group => group.data.promotion == null && !group.data.itemid.includes("c_type:51"));
-        break;
-      } else if (subItem.items) {
-        subItem.items = subItem.items.filter(group => group.data.promotion == null && !group.data.itemid.includes("c_type:51") && !group.data.itemid.includes("region_data"));
+    if (Array.isArray(resp_data.items)) {
+      for (let subItem of resp_data.items) {
+        if (!subItem || typeof subItem !== "object") continue;
+        if (subItem.itemId === "hotword") {
+          if (Array.isArray(subItem.items)) {
+            subItem.items = subItem.items.filter(group => {
+              const data = group && group.data;
+              const itemid = data && typeof data.itemid === "string" ? data.itemid : "";
+              return !data || (data.promotion == null && !itemid.includes("c_type:51"));
+            });
+          }
+          break;
+        } else if (Array.isArray(subItem.items)) {
+          subItem.items = subItem.items.filter(group => {
+            const data = group && group.data;
+            const itemid = data && typeof data.itemid === "string" ? data.itemid : "";
+            return !data || (data.promotion == null && !itemid.includes("c_type:51") && !itemid.includes("region_data"));
+          });
+        }
       }
     }
   }
 
-  if (url.includes("/statuses/container_timeline_topicpage?") && resp_data.items) {
-    resp_data.items = resp_data.items.filter(item => !item.data || item.data.mblogtypename !== "广告");
+  if (url.includes("/statuses/container_timeline_topicpage?") && Array.isArray(resp_data.items)) {
+    resp_data.items = resp_data.items.filter(item => !item || !item.data || item.data.mblogtypename !== "广告");
     console.log('处理微博超话页面广告结束💕💕');
   }
 
@@ -69,9 +87,11 @@ try {
     console.log('处理微博详情页面广告结束💕💕');
   }
   if (url.includes("/statuses/container_detail?")) {
-    resp_data.pageHeader.data.items = resp_data.pageHeader.data.items.filter(item =>
-      item?.category !== 'card' && item?.category !== "group" && item?.category !== "wboxcard" && item?.type !== 'share'
-    );
+    if (Array.isArray(resp_data.pageHeader?.data?.items)) {
+      resp_data.pageHeader.data.items = resp_data.pageHeader.data.items.filter(item =>
+        !item || (item.category !== 'card' && item.category !== "group" && item.category !== "wboxcard" && item.type !== 'share')
+      );
+    }
 
     if (resp_data.detailInfo?.extend?.follow_data) {
       delete resp_data.detailInfo.extend.follow_data;
@@ -79,18 +99,21 @@ try {
   }
 
   if (url.includes("/groups/allgroups/v2")) {
-    removePageDataAds(resp_data.pageDatas);
-
-    if (resp_data.pageDatas[0].categories) {
-      delete resp_data.pageDatas[0].categories[0].pageDatas[0];
-    } else {
-      delete resp_data.pageDatas[1].categories[0].pageDatas[0];
+    if (Array.isArray(resp_data.pageDatas)) {
+      removePageDataAds(resp_data.pageDatas);
+      const page = resp_data.pageDatas.find(item => item && Array.isArray(item.categories));
+      const category = page && page.categories[0];
+      if (category && Array.isArray(category.pageDatas)) {
+        delete category.pageDatas[0];
+      }
     }
   }
 
   if (url.includes("/2/searchall?")) {
-    for (let i = 0; i < resp_data.items.length; i++) {
-      if (resp_data.items[i].data?.mblogtypename === "广告" || resp_data.items[i].data?.ad_state === 1) {
+    if (Array.isArray(resp_data.items)) for (let i = 0; i < resp_data.items.length; i++) {
+      const current = resp_data.items[i];
+      if (!current || typeof current !== "object") continue;
+      if (current.data?.mblogtypename === "广告" || current.data?.ad_state === 1) {
         console.log('处理话题页面广告');
         resp_data.items[i] = {};
         continue;
@@ -98,14 +121,16 @@ try {
         deleteCommonAndSemanticBrandParams(resp_data.items[i]);
       }
 
-      if (resp_data.items[i].items) {
-        for (let j = 0; j < resp_data.items[i].items.length; j++) {
-          if (resp_data.items[i].items[j].data?.card_type === 22
-            || resp_data.items[i].items[j].data?.ad_state === 1
-            || resp_data.items[i].items[j].data?.content_auth_info?.content_auth_title === "广告") {
-            resp_data.items[i].items[j] = {};
+      if (Array.isArray(current.items)) {
+        for (let j = 0; j < current.items.length; j++) {
+          const child = current.items[j];
+          if (!child || typeof child !== "object") continue;
+          if (child.data?.card_type === 22
+            || child.data?.ad_state === 1
+            || child.data?.content_auth_info?.content_auth_title === "广告") {
+            current.items[j] = {};
           } else {
-            deleteCommonAndSemanticBrandParams(resp_data.items[i].items[j]);
+            deleteCommonAndSemanticBrandParams(child);
           }
         }
       }
@@ -116,8 +141,9 @@ try {
   if (url.includes("/statuses/container_timeline_topic?")) {
     let foundFeed = false;
     const cardTypes = [19, 179];
-    for (let i = 0; i < resp_data.items.length; i++) {
+    if (Array.isArray(resp_data.items)) for (let i = 0; i < resp_data.items.length; i++) {
       const item = resp_data.items[i];
+      if (!item || typeof item !== "object") continue;
       if (item.data?.is_ad === 1 || item.data?.mblogtypename === "广告") {
         resp_data.items[i] = {};
         continue;
@@ -139,10 +165,10 @@ try {
           resp_data.items[i] = {};
         }
       }
-      if (item.items) {
+      if (Array.isArray(item.items)) {
         for (let j = 0; j < item.items.length; j++) {
           const subItem = item.items[j];
-          if (subItem.data?.card_type === 215) {
+          if (subItem && subItem.data?.card_type === 215) {
             item.items[j] = {};
           }
         }
@@ -152,16 +178,22 @@ try {
   }
 
   if (url.includes("/comments/mix_comments?")) {
-    resp_data.datas = resp_data.datas.filter(item => item.adType !== "广告");
+    if (Array.isArray(resp_data.datas)) {
+      resp_data.datas = resp_data.datas.filter(item => !item || item.adType !== "广告");
+    }
     console.log('处理评论区广告结束💕💕');
   }
   if (url.includes("/statuses/container_detail_comment?") || url.includes("/statuses/container_detail_mix?")) {
-    resp_data.items = resp_data.items.filter(item => item.type !== "trend" && !item.commentAdType);
+    if (Array.isArray(resp_data.items)) {
+      resp_data.items = resp_data.items.filter(item => !item || (item.type !== "trend" && !item.commentAdType));
+    }
     console.log('处理评论区广告结束💕💕');
   }
 
   if (url.includes("/statuses/container_detail_forward?")) {
-    resp_data.items = resp_data.items.filter(item => item.type === "forward");
+    if (Array.isArray(resp_data.items)) {
+      resp_data.items = resp_data.items.filter(item => item && item.type === "forward");
+    }
     console.log('处理转发区广告结束💕💕');
   }
 
@@ -260,9 +292,11 @@ function removeCategoryFeedAds(items) {
 }
 
 function removePageDataAds(items) {
+  if (!Array.isArray(items)) return;
   console.log('移除微博首页的多余tab页💕');
   for (let i = items.length - 1; i >= 0; i--) {
     const item = items[i];
+    if (!item || typeof item !== "object") continue;
     if (item.pageDataType === "homeExtend") {
       items.splice(i, 1);
     }
@@ -270,6 +304,7 @@ function removePageDataAds(items) {
 }
 
 function deleteCommonAndSemanticBrandParams(item) {
+  if (!item || typeof item !== "object") return;
 
   if (item.data?.extend_info?.shopwindow_cards) {
     delete item.data.extend_info.shopwindow_cards
