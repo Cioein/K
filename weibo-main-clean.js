@@ -12,7 +12,7 @@ let storeMainConfig = $.getdata('mainConfig');
 let storeItemMenusConfig = $.getdata('itemMenusConfig');
 
 //主要的选项配置
-const mainConfig = storeMainConfig ? JSON.parse(storeMainConfig) : {
+let mainConfig = {
 	isDebug: false,						//开启调试，会打印运行中部分日志
 	//个人中心配置，其中多数是可以直接在更多功能里直接移除
 	removeHomeVip: true,				//个人中心的vip栏
@@ -44,11 +44,16 @@ const mainConfig = storeMainConfig ? JSON.parse(storeMainConfig) : {
 	profileSkin2: null,						//用户页：自定义图标2
 	tabIconVersion: 0,						//配置大于100的数
 	tabIconPath: ''							//配置图标路径
+};
+try {
+	if (storeMainConfig) mainConfig = JSON.parse(storeMainConfig);
+	if (!mainConfig || typeof mainConfig !== 'object' || Array.isArray(mainConfig)) throw new Error('invalid mainConfig');
+} catch (error) {
+	console.log('微博主脚本：主配置读取失败，使用默认配置');
 }
 
-
 //菜单配置
-const itemMenusConfig = storeItemMenusConfig ? JSON.parse(storeItemMenusConfig) : {
+let itemMenusConfig = {
 	creator_task: false,					//转发任务
 	mblog_menus_custom: false,				//寄微博
 	mblog_menus_video_later: true,			//可能是稍后再看？没出现过
@@ -73,6 +78,12 @@ const itemMenusConfig = storeItemMenusConfig ? JSON.parse(storeItemMenusConfig) 
 	mblog_menus_report: true,				//投诉
 	mblog_menus_apeal: true,				//申诉
 	mblog_menus_home: true					//返回首页
+};
+try {
+	if (storeItemMenusConfig) itemMenusConfig = JSON.parse(storeItemMenusConfig);
+	if (!itemMenusConfig || typeof itemMenusConfig !== 'object' || Array.isArray(itemMenusConfig)) throw new Error('invalid itemMenusConfig');
+} catch (error) {
+	console.log('微博主脚本：菜单配置读取失败，使用默认配置');
 }
 
 const modifyCardsUrls = ['/cardlist', 'video/community_tab', '/searchall'];
