@@ -4,9 +4,10 @@
  * Output structure verified against the working Quantumult X IP_API.js
  */
 
-if ($response.statusCode != 200) {
-  $done(null);
-} else {
+try {
+  if (!$response || $response.statusCode != 200 || !$response.body) {
+    $done(null);
+  } else {
   var obj = JSON.parse($response.body);
 
   var city = obj.city || "未知城市";
@@ -34,4 +35,8 @@ if ($response.statusCode != 200) {
     "\n时区:" + (obj.timezone || "");
 
   $done({ title: title, subtitle: subtitle, ip: ip, description: description });
+}
+
+} catch (error) {
+  $done(null);
 }
