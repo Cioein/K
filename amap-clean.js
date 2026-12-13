@@ -18,6 +18,15 @@
       changed = true;
     }
   };
+  const filterCardList = (collection, allow) => {
+    if (Array.isArray(collection)) return collection.filter(allow);
+    if (!collection || typeof collection !== "object") return collection;
+    const filtered = {};
+    for (const key of Object.keys(collection)) {
+      if (allow(collection[key])) filtered[key] = collection[key];
+    }
+    return filtered;
+  };
 
   try {
     if (url.includes("/ws/valueadded/alimama/splash_screen")) {
@@ -41,16 +50,6 @@
         setEmpty(data, "mapBizList");
         setEmpty(data, "business_position");
         if (data.pull3) setEmpty(data.pull3, "msgs");
-        if (data.cardList && typeof data.cardList === "object") {
-          const list = Object.values(data.cardList);
-          const filtered = list.filter(item =>
-            item && (item.dataType === "LoginCard" || item.dataType === "FrequentLocation")
-          );
-          if (filtered.length !== list.length) {
-            data.cardList = filtered;
-            changed = true;
-          }
-        }
       }
     } else if (url.includes("/ws/shield/dsp/profile/index/node")) {
       const data = obj.data;
@@ -60,11 +59,10 @@
           changed = true;
         }
         if (data.cardList && typeof data.cardList === "object") {
-          const list = Object.values(data.cardList);
-          const filtered = list.filter(item =>
+          const filtered = filterCardList(data.cardList, item =>
             item && (item.dataType === "MyOrderCard" || item.dataType === "GdRecommendCard")
           );
-          if (filtered.length !== list.length) {
+          if (Object.keys(filtered).length !== Object.keys(data.cardList).length) {
             data.cardList = filtered;
             changed = true;
           }
