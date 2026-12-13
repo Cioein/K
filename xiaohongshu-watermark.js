@@ -9,30 +9,30 @@
     const body = JSON.parse(responseBody);
     let changed = 0;
 
-    function walk(value) {
-      if (!value || typeof value !== "object") return;
+    const stack = [body];
+    while (stack.length) {
+      const value = stack.pop();
+      if (!value || typeof value !== "object") continue;
 
-      if (
-        value.media_save_config &&
-        typeof value.media_save_config === "object" &&
-        !Array.isArray(value.media_save_config)
-      ) {
-        if (value.media_save_config.disable_watermark !== true) {
-          value.media_save_config.disable_watermark = true;
-          changed++;
-        }
+      const config = value.media_save_config;
+      if (config && typeof config === "object" && !Array.isArray(config) &&
+          config.disable_watermark !== true) {
+        config.disable_watermark = true;
+        changed++;
       }
 
       if (Array.isArray(value)) {
-        for (const item of value) walk(item);
+        for (const item of value) {
+          if (item && typeof item === "object") stack.push(item);
+        }
       } else {
         for (const key of Object.keys(value)) {
-          if (key !== "media_save_config") walk(value[key]);
+          if (key === "media_save_config") continue;
+          const child = value[key];
+          if (child && typeof child === "object") stack.push(child);
         }
       }
     }
-
-    walk(body);
     if (changed > 0) {
       console.log("小红书去水印：处理媒体配置 " + changed + " 项");
       $done({ body: JSON.stringify(body) });
