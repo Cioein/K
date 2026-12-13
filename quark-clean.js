@@ -1,6 +1,45 @@
-(function(){
-"use strict";
-function ad(x){if(!x||typeof x!=="object")return false;var t=[x.type,x.bizType,x.moduleType,x.cardType,x.name,x.title].filter(function(v){return typeof v==="string"}).join(" ").toLowerCase();return /(^|[_ -])(ad|ads|advert|advertisement|promotion|promoted|sponsor)([_ -]|$)/.test(t)||x.isAd===true||x.is_ad===1||x.adInfo!=null||x.ad_info!=null||x.advertisement!=null;}
-function walk(o,d){if(!o||typeof o!=="object"||d>10)return false;var c=false;Object.keys(o).forEach(function(k){var v=o[k];if(Array.isArray(v)){var n=v.filter(function(x){return !ad(x);});if(n.length!==v.length){o[k]=n;c=true;}o[k].forEach(function(x){if(walk(x,d+1))c=true;});}else if(v&&typeof v==="object"){if(ad(v)){delete o[k];c=true;}else if(walk(v,d+1))c=true;}});return c;}
-try{if(!$response||typeof $response.body!=="string"||$response.body.length>8*1024*1024)return $done({});var j=JSON.parse($response.body),c=walk(j,0);$done(c?{body:JSON.stringify(j)}:{});}catch(e){$done({});}
+(function () {
+  "use strict";
+  function present(v) { return v !== undefined && v !== null && v !== "" && v !== false && v !== 0 && v !== "0"; }
+  function isAd(x) {
+    if (!x || typeof x !== "object" || Array.isArray(x)) return false;
+    if ([x.isAd,x.is_ad,x.isAds,x.is_ads,x.isAdvert,x.is_promoted].some(function(v){return v===true||v===1||v==="1";})) return true;
+    var kind=[x.type,x.bizType,x.biz_type,x.moduleType,x.module_type,x.cardType,x.card_type,x.resourceType,x.resource_type,x.template].filter(function(v){return typeof v==="string";}).join("|").toLowerCase();
+    if (/(^|[|_ -])(ad|ads|advert|advertisement|promotion|promoted|sponsor)([|_ -]|$)/.test(kind)) return true;
+    if (present(x.adInfo)||present(x.ad_info)||present(x.advertisement)||present(x.advertising)||present(x.advertId)||present(x.ad_id)) return true;
+    return false;
+  }
+  function walk(node, depth) {
+    if (!node || typeof node !== "object" || depth > 16) return false;
+    var changed=false;
+    if (Array.isArray(node)) {
+      for (var i=node.length-1;i>=0;i--) {
+        if (isAd(node[i])) { node.splice(i,1); changed=true; }
+        else if (walk(node[i],depth+1)) changed=true;
+      }
+      return changed;
+    }
+    var keys=Object.keys(node);
+    for(var j=0;j<keys.length;j++){
+      var key=keys[j], value=node[key];
+      if (/^(adInfo|ad_info|adList|adsList|advertisementList|promotionInfo|promotion_info)$/i.test(key) && present(value)) {
+        delete node[key]; changed=true; continue;
+      }
+      if(Array.isArray(value)){
+        if(/^(data|list|items|modules|cards|contents|recommendList|recommend_list)$/i.test(key)){
+          for(var k=value.length-1;k>=0;k--){
+            if(isAd(value[k])){value.splice(k,1);changed=true;}
+            else if(walk(value[k],depth+1))changed=true;
+          }
+        }else if(walk(value,depth+1))changed=true;
+      }else if(value&&typeof value==="object"&&walk(value,depth+1))changed=true;
+    }
+    return changed;
+  }
+  try {
+    var raw=$response&&$response.body;
+    if(typeof raw!=="string"||!raw||raw.length>8*1024*1024)return $done({});
+    var root=JSON.parse(raw), changed=walk(root,0);
+    return changed?$done({body:JSON.stringify(root)}):$done({});
+  } catch(e) { return $done({}); }
 })();
