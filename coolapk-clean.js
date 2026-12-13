@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  function present(v) { return v !== undefined && v !== null && v !== "" && v !== 0 && v !== "0" && v !== false; }
+  function present(v) { if(v===undefined||v===null||v===""||v===0||v==="0"||v===false)return false; if(Array.isArray(v))return v.length>0; if(typeof v==="object")return Object.keys(v).length>0; return true; }
   function isAd(x) {
     if (!x || typeof x !== "object" || Array.isArray(x)) return false;
     if ([x.isAd, x.is_ad, x.is_ads, x.isAdvert, x.is_advert].some(function(v){return v===true||v===1||v==="1";})) return true;
