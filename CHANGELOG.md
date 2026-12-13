@@ -16,7 +16,8 @@ Notable repository changes are recorded here. This is a maintenance log, not a g
 - Improved 123 Cloud Drive share-page HTML ad cleanup without intentionally changing download controls.
 - Tightened empty-metadata handling in Coolapk and Quark filters.
 - Simplified unused helper code in the Weibo main-page script.
-- Removed the obsolete legacy YouTube caption experiment scripts. The newer caption experiment files remain in standby and are not enabled by Y2.
+- Removed the obsolete legacy YouTube caption experiment scripts.
+- Re-enabled the newer YouTube caption v2 request/response scripts in Y2 for English auto-captions translated into Simplified Chinese. Caption text is sent to Google Translate; live app behavior still requires device testing.
 
 ### Compatibility and verification
 - Hardened YouTube Protobuf varint parsing.
