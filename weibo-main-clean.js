@@ -299,6 +299,10 @@ function topicHandler(data) {
 	log('topicHandler process');
 	let newItems = [];
 	for (let c of items) {
+		if (!c || typeof c !== 'object') {
+			newItems.push(c);
+			continue;
+		}
 		let addFlag = true;
 		let category = c.category;
 		if (category === 'feed') {
