@@ -17,8 +17,13 @@
     if (!item || typeof item !== "object" || Array.isArray(item)) return false;
     if (item.is_ad === true || item.is_ad === 1 || item.ad_state === 1 || item.ad_tag === 1 ||
         item.is_sponsored === true || item.is_promoted === true) return true;
-    if (item.type === "ad" || item.card_type === "ad" || item.ad_type === "ad") return true;
+    if (["ad", "market_card", "feed_advert", "pin"].indexOf(item.type) !== -1 || item.card_type === "ad" || item.ad_type === "ad") return true;
+    if (item.extra && item.extra.type === "SvipActivity") return true;
+    if (Object.prototype.hasOwnProperty.call(item, "ad")) return true;
+    if (nonEmpty(item.promotion_extra)) return true;
     if (nonEmpty(item.adjson) || nonEmpty(item.advertisement)) return true;
+    var titleText = [item.title, item.detail_title, item.text].filter(function(v){return typeof v === "string";}).join(" ");
+    if (titleText.indexOf(" · 商品介绍") !== -1) return true;
     if (item.ad_info && typeof item.ad_info === "object" &&
         (nonEmpty(item.ad_info.data) || nonEmpty(item.ad_info.ad_id) || nonEmpty(item.ad_info.ad_type))) return true;
     if (item.promotion && typeof item.promotion === "object" &&
