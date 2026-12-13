@@ -148,7 +148,7 @@ if (!body) {
 } else {
 	try {
 		let method = getModifyMethod(url);
-		console.log("匹配方法：" + method);
+		log("匹配方法：" + method);
 		let data = JSON.parse(body);
 		if (method && handlerMap[method]) {
 			handlerMap[method](data);
@@ -173,12 +173,11 @@ function getModifyMethod(url) {
 		}
 	}
 	// 其他URL
-	const path = Object.keys(otherUrls).find(path => url.includes(path));
- if (path) {
-   const method = otherUrls[path];
-   console.log(method);
-			return method;
- }
+	const urlPath = url.split('?')[0];
+	const path = Object.keys(otherUrls).find(path => urlPath.endsWith(path.replace(/\?$/, '')));
+	if (path) {
+		return otherUrls[path];
+	}
 	return null;
 }
 
