@@ -65,15 +65,6 @@ function readVarint(bytes, state) {
 }
 
 function writeVarint(value) {
-  var out = [];
-  var n = value;
-  do {
-    var b = n % 128;
-    n = Math.floor(n / 128);
-    if (n) b += 128;
-    out.push(b);
-  } while (n);
-  return out;
 }
 
 function concat(parts) {
@@ -110,7 +101,7 @@ function containsAdMarker(bytes) {
     var c = bytes[i];
     text += c >= 32 && c <= 126 ? String.fromCharCode(c) : " ";
   }
-  return /type\.googleapis\.com\/bilibili\.ad\.v1\.|cm\.bilibili\.com\/ldad|ad-complain|ad-introduce|我为什么会看到此广告|屏蔽广告|广告质量差/i.test(text);
+  return /type\.googleapis\.com\/bilibili\.ad\.v1\.|cm\.bilibili\.com\/ldad|ad-complain|ad-introduce|\\bads?\\./i.test(text);
 }
 
 function cleanViewBanner(payload) {
@@ -125,8 +116,7 @@ function cleanViewBanner(payload) {
     var wire = tag % 8;
     if (!fieldNo) throw new Error("invalid protobuf field");
 
-    var valueStart = state.pos;
-    if (wire === 0) {
+      if (wire === 0) {
       readVarint(payload, state);
     } else if (wire === 1) {
       state.pos += 8;
