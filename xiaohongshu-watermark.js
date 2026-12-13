@@ -1,6 +1,6 @@
 (() => {
   const responseBody = $response && $response.body;
-  if (!responseBody) {
+  if (typeof responseBody !== "string" || !responseBody || responseBody.length > 8 * 1024 * 1024) {
     $done({});
     return;
   }
@@ -10,7 +10,12 @@
     let changed = 0;
 
     const stack = [body];
+    let visited = 0;
     while (stack.length) {
+      if (++visited > 30000) {
+        $done({});
+        return;
+      }
       const value = stack.pop();
       if (!value || typeof value !== "object") continue;
 
