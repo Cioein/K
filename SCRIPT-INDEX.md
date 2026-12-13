@@ -10,6 +10,7 @@ This index describes the files currently present in the repository and whether t
 
 | File | Purpose | Status |
 |---|---|---|
+| [`README.md`](README.md) | Repository usage, compatibility and privacy notes | Documentation |
 | [`Y2.conf`](Y2.conf) | Quantumult X MITM and rewrite rules | Main config |
 | [`Y2-pre-native-deps.conf`](Y2-pre-native-deps.conf) | Snapshot kept before the native-script dependency cleanup | Backup |
 | [`dongqiudi-empty.json`](dongqiudi-empty.json) | Static response used by the Dongqiudi rewrite | Enabled |
@@ -54,7 +55,7 @@ This index describes the files currently present in the repository and whether t
 
 | File | Status | Notes |
 |---|---|---|
-| [`server_location_v4.js`](server_location_v4.js) | Standby / helper | Geo-location helper; not referenced by Y2 |
+| [`server_location_v4.js`](server_location_v4.js) | External QX helper | Geo-location helper configured separately in `geo_location_checker`; not referenced by Y2 |
 
 ## Maintenance notes
 
