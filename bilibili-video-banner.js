@@ -98,7 +98,7 @@ function containsAdMarker(bytes) {
     var c = bytes[i];
     text += c >= 32 && c <= 126 ? String.fromCharCode(c) : " ";
   }
-  return /type\.googleapis\.com\/bilibili\.ad\.v1\.|cm\.bilibili\.com\/ldad|ad-complain|ad-introduce|\\bads?\\./i.test(text);
+  return /type\.googleapis\.com\/bilibili\.ad\.v1\.|cm\.bilibili\.com\/ldad|ad-complain|ad-introduce|ads?\./i.test(text);
 }
 
 function cleanViewBanner(payload) {
