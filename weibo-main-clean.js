@@ -206,7 +206,7 @@ function isAd(data) {
 
 // 判断首页流 感兴趣的超话
 function checkJunkTopic(item) {
-	if (item.category !== 'group') {
+	if (!item || typeof item !== 'object' || item.category !== 'group') {
 		return false;
 	}
 	try {
@@ -252,31 +252,40 @@ function isLiveRecommendation(item) {
 }
 
 function removeMain(data) {
-  if (!data.items) {
+  if (!Array.isArray(data.items)) {
     return data;
   }
   let newItems = [];
   for (let item of data.items) {
+    if (!item || typeof item !== 'object') {
+      newItems.push(item);
+      continue;
+    }
     if (checkJunkTopic(item) || isLiveRecommendation(item)) {
       continue;
     }
 
-    const src = item.data ?? item.status; // ⭐ 关键新增
+    const src = item.data ?? item.status;
 
-    if (!isAd(src)) {
-      // 无水印图片，但画质较低
-      if (src?.pic_infos) {
-        for (let key in src.pic_infos) {
-          let picture = src.pic_infos[key];
-          let high_url = picture.original.url.replace("orh1080", "oslarge");
-          picture.largest.url = high_url;
-          picture.thumbnail.url = high_url;
-          picture.large.url = high_url;
-          picture.middleplus.url = high_url;
-          picture.mw2000.url = high_url;
-          picture.bmiddle.url = high_url;
+    if (isAd(src)) {
+      continue;
+    }
+
+    // 仅在图片结构完整时调整图片地址，避免异常导致整条响应失效
+    if (src && typeof src === 'object' && src.pic_infos && typeof src.pic_infos === 'object') {
+      for (let key in src.pic_infos) {
+        const picture = src.pic_infos[key];
+        const originalUrl = picture?.original?.url;
+        if (typeof originalUrl !== 'string') continue;
+        const highUrl = originalUrl.replace("orh1080", "oslarge");
+        for (const size of ['largest', 'thumbnail', 'large', 'middleplus', 'mw2000', 'bmiddle']) {
+          if (picture[size] && typeof picture[size] === 'object') {
+            picture[size].url = highUrl;
+          }
         }
       }
+    }
+    if (true) {
       // 删除一条微博下面的图片广告（测试功能）
       if (src?.extend_info?.shopwindow_cards) {
         delete src.extend_info.shopwindow_cards;
@@ -423,9 +432,10 @@ function removePage(data) {
 	removeCards(data);
 
 	// 删除热搜列表置顶条目
-	if (mainConfig.removePinedTrending && data.cards && data.cards.length > 0) {
-		if (data.cards[0].card_group) {
-			data.cards[0].card_group = data.cards[0].card_group.filter(c => !c.itemid.includes("t:51"));
+	if (mainConfig.removePinedTrending && Array.isArray(data.cards) && data.cards.length > 0) {
+		const firstGroup = data.cards[0]?.card_group;
+		if (Array.isArray(firstGroup)) {
+			data.cards[0].card_group = firstGroup.filter(c => !(typeof c?.itemid === 'string' && c.itemid.includes("t:51")));
 		}
 	}
 
@@ -727,6 +737,7 @@ function removeMediaHomelist(data) {
 
 //评论区相关和推荐内容
 function removeComments(data) {
+	if (!data || !Array.isArray(data.datas)) return;
 	let delType = ['广告'];
 	if (mainConfig.removeRelateItem) delType.push('相关内容', '相关评论');
 	if (mainConfig.removeRecommendItem) delType.push(...['推荐', '热推']);
@@ -735,6 +746,10 @@ function removeComments(data) {
 	if (items.length === 0) return;
 	let newItems = [];
 	for (const item of items) {
+		if (!item || typeof item !== 'object') {
+			newItems.push(item);
+			continue;
+		}
 		if (isAd(item.data)) {
 			continue;
 		}
