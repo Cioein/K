@@ -12,6 +12,6 @@ This repository does not currently publish formal semantic-versioned releases. T
 - Quantumult X rewrite behavior can change as app APIs and server response formats change.
 - A successful syntax check does not prove runtime compatibility.
 - Changes to high-impact scripts should be isolated and reversible.
-- The caption experiment files are retained in standby and are not enabled by Y2.
+- The YouTube caption v2 scripts are enabled in Y2 for English auto-caption translation to Simplified Chinese; compatibility depends on YouTube's current timed-text behavior and requires device testing.
 
 For a reproducible configuration snapshot, use a Git commit rather than relying on a moving `main` URL.
