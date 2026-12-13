@@ -30,7 +30,6 @@
       );
     });
 
-    // 仅清理“稍后再看”入口；其余未知字段和页面模块保持原样。
     const stack = [data.sections_v2];
 
     while (stack.length) {
@@ -63,7 +62,7 @@
 
     $done({ body: JSON.stringify(body) });
   } catch (error) {
-    // 解析失败时保留原始响应。
+
     $done({});
   }
 })();
