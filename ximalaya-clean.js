@@ -17,14 +17,14 @@
     } else if (/discovery-category\/v\d+\/category/.test(url)) {
       const list = obj.focusImages && obj.focusImages.data;
       if (Array.isArray(list)) {
-        const filtered = list.filter(item => item && typeof item.realLink === "string" && item.realLink.includes("open") && !item.isAd);
+        const filtered = list.filter(item => !item || typeof item.realLink !== "string" || (item.realLink.includes("open") && !item.isAd));
         if (filtered.length !== list.length) { obj.focusImages.data = filtered; changed = true; }
       }
     } else if (/focus-mobile\/focusPic/.test(url)) {
       const header = obj.header;
       const list = header && header.length <= 1 && header[0] && header[0].item && header[0].item.list && header[0].item.list[0] && header[0].item.list[0].data;
       if (Array.isArray(list)) {
-        const filtered = list.filter(item => item && typeof item.realLink === "string" && item.realLink.includes("open") && !item.isAd);
+        const filtered = list.filter(item => !item || typeof item.realLink !== "string" || (item.realLink.includes("open") && !item.isAd));
         if (filtered.length !== list.length) { header[0].item.list[0].data = filtered; changed = true; }
       }
     } else if (/discovery-feed\/v\d+\/mix/.test(url)) {
