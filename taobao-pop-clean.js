@@ -1,6 +1,6 @@
 const bodyText = $response && $response.body;
 
-if (!bodyText) {
+if (typeof bodyText !== "string" || !bodyText || bodyText.length > 8 * 1024 * 1024) {
   $done({});
 } else {
   try {
