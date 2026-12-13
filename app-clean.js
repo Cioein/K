@@ -20,6 +20,19 @@
   let obj;
   try { obj = JSON.parse(raw); } catch (_) { return $done({}); }
   let changed = false;
+  const filterCollection = (collection, predicate) => {
+    if (Array.isArray(collection)) return collection.filter(predicate);
+    if (!collection || typeof collection !== "object") return collection;
+    const filtered = {};
+    for (const key of Object.keys(collection)) {
+      if (predicate(collection[key], key)) filtered[key] = collection[key];
+    }
+    return filtered;
+  };
+  const collectionSize = collection => Array.isArray(collection)
+    ? collection.length
+    : collection && typeof collection === "object" ? Object.keys(collection).length : 0;
+
 
   try {
     if (/\/api\/v\d+\/movie\/index_recommend(?:\?|$)/.test(url)) {
@@ -85,11 +98,10 @@
     } else if (url.includes("bp-api.bestv.com.cn/cms/api/audit/home/getCommonMixData")) {
       const data = obj.dt && obj.dt.data;
       if (data && typeof data === "object") {
-        const list = Object.values(data);
-        const kept = list.filter(item =>
+        const kept = filterCollection(data, item =>
           !(item && typeof item.jumpTypeString === "string" && item.jumpTypeString.includes("广告"))
         );
-        if (kept.length !== list.length) {
+        if (collectionSize(kept) !== collectionSize(data)) {
           obj.dt.data = kept;
           changed = true;
         }
@@ -125,9 +137,8 @@
       changed = true;
     } else if (url.includes("api.shenyin.name/stay-fork/browse/featured")) {
       if (obj.biz && typeof obj.biz === "object") {
-        const list = Object.values(obj.biz);
-        const kept = list.filter(item => !(item && item.type === "promoted"));
-        if (kept.length !== list.length) {
+        const kept = filterCollection(obj.biz, item => !(item && item.type === "promoted"));
+        if (collectionSize(kept) !== collectionSize(obj.biz)) {
           obj.biz = kept;
           changed = true;
         }
@@ -143,20 +154,18 @@
       }
     } else if (url.includes("ccsp-egmas.sf-express.com/cx-app-base/base/app/ad/queryInfoFlow")) {
       if (obj.obj && typeof obj.obj === "object") {
-        const list = Object.values(obj.obj);
-        const kept = list.filter(item => item && item.adverId == 2833);
-        if (kept.length !== list.length) {
+        const kept = filterCollection(obj.obj, item => item && item.adverId == 2833);
+        if (collectionSize(kept) !== collectionSize(obj.obj)) {
           obj.obj = kept;
           changed = true;
         }
       }
     } else if (url.includes("j1.pupuapi.com/client/marketing/banner/")) {
       if (obj.data && typeof obj.data === "object") {
-        const list = Object.values(obj.data);
-        const kept = list.filter(item =>
+        const kept = filterCollection(obj.data, item =>
           !(item && [320, 710, 50].includes(Number(item.position_type)))
         );
-        if (kept.length !== list.length) {
+        if (collectionSize(kept) !== collectionSize(obj.data)) {
           obj.data = kept;
           changed = true;
         }
