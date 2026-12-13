@@ -1,17 +1,15 @@
 (function () {
   "use strict";
   var MAX_BODY = 1024 * 1024;
-  var MAX_CUES = 36;
-  var MAX_BATCH_CHARS = 3200;
-  var TIMEOUT_MS = 6200;
+  var MAX_CUES = 100;
   var TARGET = "zh-CN";
 
-  function done(body) {
+  function finish(body) {
     if (typeof body === "string") $done(body);
     else $done();
   }
 
-  function xmlDecode(s) {
+  function decodeXml(s) {
     return String(s || "")
       .replace(/&#x([0-9a-f]+);/gi, function (_, n) { return String.fromCodePoint(parseInt(n, 16)); })
       .replace(/&#(\d+);/g, function (_, n) { return String.fromCodePoint(parseInt(n, 10)); })
@@ -20,14 +18,15 @@
       .replace(/&#39;/g, "'").replace(/&amp;/g, "&");
   }
 
-  function xmlEncode(s) {
+  function encodeXml(s) {
     return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;")
       .replace(/>/g, "&gt;").replace(/\r?\n/g, "&#x000A;");
   }
 
-  function sessionMeta() {
+  function metaForSession() {
     try {
-      var session = $request && $request.sessionIndex;
+      var session = ($response && $response.sessionIndex !== undefined) ?
+        $response.sessionIndex : ($request && $request.sessionIndex);
       if (session === undefined || session === null || String(session) === "") return null;
       var key = "yt_caption_v2_" + String(session);
       var raw = $prefs.valueForKey(key);
@@ -39,14 +38,17 @@
     } catch (_) { return null; }
   }
 
-  function cacheKey(text, source) {
-    var s = source + "|" + TARGET + "|" + text;
+  function hash(s) {
     var h = 2166136261;
     for (var i = 0; i < s.length; i++) {
       h ^= s.charCodeAt(i);
       h = Math.imul(h, 16777619);
     }
-    return "yt_caption_v2_cache_" + (h >>> 0).toString(16);
+    return (h >>> 0).toString(16);
+  }
+
+  function cacheKey(text, source) {
+    return "yt_caption_v2_cache_" + hash(source + "|" + TARGET + "|" + text);
   }
 
   function getCache(text, source) {
@@ -54,8 +56,7 @@
       var raw = $prefs.valueForKey(cacheKey(text, source));
       if (!raw) return "";
       var item = JSON.parse(raw);
-      if (!item || item.expiresAt < Date.now()) return "";
-      return item.value || "";
+      return item && item.expiresAt > Date.now() ? item.value || "" : "";
     } catch (_) { return ""; }
   }
 
@@ -72,164 +73,169 @@
   function parseGoogle(body) {
     var data = JSON.parse(body);
     if (!Array.isArray(data) || !Array.isArray(data[0])) return "";
-    var out = "";
+    var output = "";
     for (var i = 0; i < data[0].length; i++) {
-      if (data[0][i] && typeof data[0][i][0] === "string") out += data[0][i][0];
+      if (data[0][i] && typeof data[0][i][0] === "string") output += data[0][i][0];
     }
-    return out;
+    return output;
   }
 
   function parseMarked(text) {
-    var out = {}, re = /@@QX(\d{1,3})@@([\s\S]*?)(?=@@QX\d{1,3}@@|$)/g, m;
-    while ((m = re.exec(text)) !== null) {
-      var value = String(m[2] || "").trim();
-      if (value) out[Number(m[1])] = value;
+    var result = {}, re = /@@QX(\d{1,3})@@([\s\S]*?)(?=@@QX\d{1,3}@@|$)/g, match;
+    while ((match = re.exec(text)) !== null) {
+      var value = String(match[2] || "").trim();
+      if (value) result[Number(match[1])] = value;
     }
-    return out;
+    return result;
+  }
+
+  function getOne(text, source) {
+    var url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" +
+      encodeURIComponent(source || "en") + "&tl=" + TARGET + "&dt=t&q=" + encodeURIComponent(text);
+    return $task.fetch({ url: url, method: "GET", headers: { "Accept": "application/json" } })
+      .then(function (response) {
+        if (!response || response.statusCode !== 200 || !response.body) return "";
+        return parseGoogle(response.body);
+      }).catch(function () { return ""; });
   }
 
   function translate(cues, source) {
-    var result = new Array(cues.length);
+    var output = new Array(cues.length);
     var missing = [];
-    var lines = [];
-    var total = 0;
     for (var i = 0; i < cues.length; i++) {
       var cached = getCache(cues[i].text, source);
-      if (cached) result[i] = cached;
-      else {
-        var line = "@@QX" + i + "@@ " + cues[i].text;
-        if (total + line.length > MAX_BATCH_CHARS) break;
-        total += line.length + 1;
-        lines.push(line);
-        missing.push({ index: i, text: cues[i].text });
-      }
+      if (cached) output[i] = cached;
+      else missing.push({ index: i, text: cues[i].text });
     }
-    if (!missing.length) return Promise.resolve(result);
 
-    var task = $task.fetch({
-      url: "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" +
-        encodeURIComponent(source || "en") + "&tl=" + TARGET + "&dt=t",
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-        "Accept": "application/json"
-      },
-      body: "q=" + encodeURIComponent(lines.join("\n"))
-    }).then(function (response) {
-      var marked = {};
-      if (response && response.statusCode === 200 && response.body) {
-        try { marked = parseMarked(parseGoogle(response.body)); } catch (_) {}
-      }
-
-      var fallbackItems = [];
-      for (var j = 0; j < missing.length; j++) {
-        var item = missing[j];
-        var value = marked[item.index] || "";
-        if (value) {
-          result[item.index] = value;
-          putCache(item.text, source, value);
-        } else if (fallbackItems.length < 8) {
-          fallbackItems.push(item);
+    function runBatch(offset) {
+      var group = missing.slice(offset, offset + 18);
+      if (!group.length) return Promise.resolve(output);
+      var lines = group.map(function (item) {
+        return "@@QX" + item.index + "@@ " + item.text;
+      });
+      var url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" +
+        encodeURIComponent(source || "en") + "&tl=" + TARGET + "&dt=t";
+      var batch = $task.fetch({
+        url: url, method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "Accept": "application/json" },
+        body: "q=" + encodeURIComponent(lines.join("\n"))
+      }).then(function (response) {
+        var marked = {};
+        if (response && response.statusCode === 200 && response.body) {
+          try { marked = parseMarked(parseGoogle(response.body)); } catch (_) {}
         }
-      }
-
-      var cursor = 0;
-      function fallbackNext() {
-        var group = fallbackItems.slice(cursor, cursor + 3);
-        cursor += 3;
-        if (!group.length) return Promise.resolve();
+        var failed = [];
+        for (var j = 0; j < group.length; j++) {
+          var item = group[j];
+          var translated = marked[item.index] || "";
+          if (translated) {
+            output[item.index] = translated;
+            putCache(item.text, source, translated);
+          } else failed.push(item);
+        }
+        if (!failed.length) return;
+        return Promise.all(failed.map(function (item) {
+          return getOne(item.text, source).then(function (translated) {
+            if (translated) {
+              output[item.index] = translated;
+              putCache(item.text, source, translated);
+            }
+          });
+        }));
+      }).catch(function (error) {
+        console.log("YT caption batch failed: " + String(error));
         return Promise.all(group.map(function (item) {
-          var url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" +
-            encodeURIComponent(source || "en") + "&tl=" + TARGET + "&dt=t&q=" +
-            encodeURIComponent(item.text);
-          return $task.fetch({ url: url, method: "GET", headers: { "Accept": "application/json" } })
-            .then(function (fallbackResponse) {
-              if (!fallbackResponse || fallbackResponse.statusCode !== 200 || !fallbackResponse.body) return;
-              var translated = parseGoogle(fallbackResponse.body);
-              if (translated) {
-                result[item.index] = translated;
-                putCache(item.text, source, translated);
-              }
-            }).catch(function (error) {
-              console.log("YT caption v2 fallback failed: " + String(error));
-            });
-        })).then(fallbackNext);
-      }
-      return fallbackNext();
-    }).catch(function (error) {
-      console.log("YT caption v2 translate failed: " + String(error));
-    });
+          return getOne(item.text, source).then(function (translated) {
+            if (translated) {
+              output[item.index] = translated;
+              putCache(item.text, source, translated);
+            }
+          });
+        }));
+      });
+      return batch.then(function () { return runBatch(offset + group.length); });
+    }
+    return runBatch(0);
+  }
 
-    return Promise.race([
-      task,
-      new Promise(function (resolve) { setTimeout(resolve, TIMEOUT_MS); })
-    ]).then(function () { return result; });
+  function xmlCues(body) {
+    var cues = [], mode = "", match;
+    var pRe = /<p\b([^>]*)>([\s\S]*?)<\/p>/gi;
+    var tRe = /<text\b([^>]*)>([\s\S]*?)<\/text>/gi;
+    while ((match = pRe.exec(body)) !== null && cues.length < MAX_CUES) {
+      var parts = [], sr = /<s\b[^>]*>([\s\S]*?)<\/s>/gi, sm;
+      while ((sm = sr.exec(match[2])) !== null) parts.push(decodeXml(sm[1]));
+      var text = (parts.length ? parts.join("") : decodeXml(match[2].replace(/<[^>]*>/g, ""))).trim();
+      if (text) cues.push({ text: text, start: match.index, end: pRe.lastIndex, attrs: match[1] });
+    }
+    if (cues.length) return { mode: "p", cues: cues };
+    while ((match = tRe.exec(body)) !== null && cues.length < MAX_CUES) {
+      var value = decodeXml(match[2].replace(/<[^>]*>/g, "")).trim();
+      if (value) cues.push({ text: value, start: match.index, end: tRe.lastIndex, attrs: match[1] });
+    }
+    return cues.length ? { mode: "text", cues: cues } : null;
   }
 
   try {
-    if (!$response || typeof $response.body !== "string") {
-      done();
-      return;
-    }
-    var meta = sessionMeta();
+    if (!$response || typeof $response.body !== "string") { finish(); return; }
+    var meta = metaForSession();
     var original = $response.body;
     if (!meta || !original || original.length > MAX_BODY) {
-      done();
+      console.log("YT caption v2: no session metadata or body out of range");
+      finish();
       return;
     }
 
-    var cues = [];
-    var mode = "";
-    var pRe = /<p\b([^>]*)>([\s\S]*?)<\/p>/gi;
-    var tRe = /<text\b([^>]*)>([\s\S]*?)<\/text>/gi;
-    var match;
-
-    while ((match = pRe.exec(original)) !== null && cues.length < MAX_CUES) {
-      var parts = [], sRe = /<s\b[^>]*>([\s\S]*?)<\/s>/gi, sm;
-      while ((sm = sRe.exec(match[2])) !== null) parts.push(xmlDecode(sm[1]));
-      var cueText = (parts.length ? parts.join("") : xmlDecode(match[2].replace(/<[^>]*>/g, ""))).trim();
-      if (cueText) cues.push({ text: cueText, start: match.index, end: pRe.lastIndex, attrs: match[1], mode: "p" });
-    }
-
-    if (cues.length) mode = "p";
-    else {
-      while ((match = tRe.exec(original)) !== null && cues.length < MAX_CUES) {
-        var text = xmlDecode(match[2].replace(/<[^>]*>/g, "")).trim();
-        if (text) cues.push({ text: text, start: match.index, end: tRe.lastIndex, attrs: match[1], mode: "text" });
+    var json = null;
+    try { json = JSON.parse(original); } catch (_) {}
+    if (json && Array.isArray(json.events)) {
+      var events = [];
+      for (var i = 0; i < json.events.length && events.length < MAX_CUES; i++) {
+        var event = json.events[i];
+        if (!event || !Array.isArray(event.segs)) continue;
+        var text = event.segs.map(function (seg) { return seg && typeof seg.utf8 === "string" ? seg.utf8 : ""; }).join("").trim();
+        if (text) events.push({ event: event, text: text });
       }
-      if (cues.length) mode = "text";
-    }
-
-    if (!cues.length) {
-      console.log("YT caption v2: unsupported caption XML; passthrough");
-      done();
+      if (!events.length) { finish(); return; }
+      translate(events.map(function (x) { return { text: x.text }; }), meta.sourceLang || "en").then(function (translations) {
+        for (var j = 0; j < events.length; j++) {
+          if (!translations[j]) continue;
+          events[j].event.segs = [{ utf8: translations[j] }];
+        }
+        finish(JSON.stringify(json));
+      }).catch(function (error) {
+        console.log("YT caption JSON3 passthrough: " + String(error));
+        finish();
+      });
       return;
     }
 
-    translate(cues, meta.sourceLang || "en").then(function (translations) {
-      var output = "";
+    var parsed = xmlCues(original);
+    if (!parsed) {
+      console.log("YT caption v2: unknown caption format");
+      finish();
+      return;
+    }
+    translate(parsed.cues, meta.sourceLang || "en").then(function (translations) {
+      var result = "";
       var cursor = 0;
-      for (var i = 0; i < cues.length; i++) {
-        var cue = cues[i];
-        output += original.slice(cursor, cue.start);
-        var translated = translations[i];
-        if (!translated) {
-          output += original.slice(cue.start, cue.end);
-        } else if (mode === "p") {
-          output += "<p" + cue.attrs + "><s ac=\"0\">" + xmlEncode(translated) + "</s></p>";
-        } else {
-          output += "<text" + cue.attrs + ">" + xmlEncode(translated) + "</text>";
-        }
+      for (var k = 0; k < parsed.cues.length; k++) {
+        var cue = parsed.cues[k];
+        result += original.slice(cursor, cue.start);
+        if (!translations[k]) result += original.slice(cue.start, cue.end);
+        else if (parsed.mode === "p") result += "<p" + cue.attrs + "><s ac=\"0\">" + encodeXml(translations[k]) + "</s></p>";
+        else result += "<text" + cue.attrs + ">" + encodeXml(translations[k]) + "</text>";
         cursor = cue.end;
       }
-      output += original.slice(cursor);
-      done(output !== original ? output : undefined);
+      result += original.slice(cursor);
+      finish(result !== original ? result : undefined);
     }).catch(function (error) {
-      console.log("YT caption v2 response passthrough: " + String(error));
-      done();
+      console.log("YT caption XML passthrough: " + String(error));
+      finish();
     });
   } catch (error) {
     console.log("YT caption v2 fatal passthrough: " + String(error));
-    done();
+    finish();
   }
 })();
