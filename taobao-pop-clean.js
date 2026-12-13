@@ -1,27 +1,29 @@
-const bodyText = $response.body;
+const bodyText = $response && $response.body;
 
 if (!bodyText) {
   $done({});
 } else {
   try {
     const body = JSON.parse(bodyText);
-    const strategies = body?.data?.abilityContent?.preload?.strategies;
+    const preload = body?.data?.abilityContent?.preload;
+    const strategies = preload?.strategies;
 
-    if (Array.isArray(strategies)) {
-      const before = strategies.length;
-      body.data.abilityContent.preload.strategies = strategies.filter(item => {
-        return !item || item.type !== "pop";
+    if (!Array.isArray(strategies) || strategies.length === 0) {
+      $done({});
+    } else {
+      const filtered = strategies.filter(item => {
+        if (!item || typeof item !== "object") return true;
+        return !(typeof item.type === "string" && item.type.toLowerCase() === "pop");
       });
 
-      const removed = before - body.data.abilityContent.preload.strategies.length;
+      const removed = strategies.length - filtered.length;
       if (removed > 0) {
+        preload.strategies = filtered;
         console.log(`淘宝弹窗策略已移除：${removed}`);
         $done({ body: JSON.stringify(body) });
       } else {
         $done({});
       }
-    } else {
-      $done({});
     }
   } catch (error) {
     console.log("淘宝弹窗策略解析失败，原样放行");
