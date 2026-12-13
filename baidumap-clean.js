@@ -1,0 +1,6 @@
+(function(){
+"use strict";
+function isAd(x){if(!x||typeof x!=="object")return false;var t=[x.type,x.card_type,x.biz_type,x.name,x.title].filter(function(v){return typeof v==="string"}).join(" ").toLowerCase();return /(^|[_ -])(ad|ads|advert|advertisement|promotion|promoted)([_ -]|$)/.test(t)||x.is_ad===1||x.isAd===true||x.ad_info!=null||x.adInfo!=null;}
+function walk(o,d){if(!o||typeof o!=="object"||d>10)return false;var c=false;Object.keys(o).forEach(function(k){var v=o[k];if(Array.isArray(v)){var n=v.filter(function(x){return !isAd(x);});if(n.length!==v.length){o[k]=n;c=true;}o[k].forEach(function(x){if(walk(x,d+1))c=true;});}else if(v&&typeof v==="object"){if(isAd(v)){delete o[k];c=true;}else if(walk(v,d+1))c=true;}});return c;}
+try{if(!$response)return $done({});if(typeof $response.body==="string"){if($response.body.length>6*1024*1024)return $done({});var j=JSON.parse($response.body),c=walk(j,0);return $done(c?{body:JSON.stringify(j)}:{});}/* Binary protobuf is deliberately passed through unless a verified schema is available. */$done({});}catch(e){$done({});}
+})();
