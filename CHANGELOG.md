@@ -24,6 +24,13 @@ Notable repository changes are recorded here. This is a maintenance log, not a g
 - Ran JavaScript syntax checks and selected synthetic response tests.
 - These checks do not replace testing with the live apps and current server responses.
 
+### Reliability audit
+- Fixed missing Weibo main-page dispatch entries for card-list and timeline handlers.
+- Made the 123 Cloud Drive HTML cleanup pass through unchanged when an ad container cannot be balanced safely.
+- Narrowed Zhihu's generic `ad` marker check so false and empty values do not classify ordinary items as ads.
+- Added response-size and traversal-work bounds to the heavier response cleaners to avoid unbounded processing on unexpectedly large payloads.
+- These changes were reviewed against the current Y2 references; they have not been verified against every live app response or on a physical device.
+
 ## Earlier history
 
 Earlier changes are preserved in the Git commit history. This file will record future user-visible changes as they are made.
