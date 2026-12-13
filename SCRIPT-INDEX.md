@@ -45,6 +45,8 @@ This index describes the files currently present in the repository and whether t
 | Ximalaya | [`ximalaya-clean.js`](ximalaya-clean.js) | 5 | Discovery and home response cleanup |
 | YouTube | [`youtube-enhance.js`](youtube-enhance.js) | 1 | Player response processing |
 | YouTube | [`youtube-feed-clean.js`](youtube-feed-clean.js) | 1 | Browse, search, next and Shorts response processing |
+| YouTube captions | [`youtube-caption-request-v2.js`](youtube-caption-request-v2.js) | 1 | Timed-text request handling and English auto-caption session detection |
+| YouTube captions | [`youtube-caption-response-v2.js`](youtube-caption-response-v2.js) | 1 | English caption translation to Simplified Chinese via Google Translate |
 | Zhihu | [`zhihu-clean.js`](zhihu-clean.js) | 16 | Feed, answer, comments, search and notification response cleanup |
 | Zhangshang Gongjiao | [`zhangshanggongjiao-clean.js`](zhangshanggongjiao-clean.js) | 1 | API response cleanup |
 
@@ -53,8 +55,6 @@ This index describes the files currently present in the repository and whether t
 | File | Status | Notes |
 |---|---|---|
 | [`server_location_v4.js`](server_location_v4.js) | Standby / helper | Geo-location helper; not referenced by Y2 |
-| [`youtube-caption-request-v2.js`](youtube-caption-request-v2.js) | Standby | Caption experiment; intentionally not enabled |
-| [`youtube-caption-response-v2.js`](youtube-caption-response-v2.js) | Standby | Caption experiment; intentionally not enabled |
 
 ## Maintenance notes
 
