@@ -276,7 +276,7 @@
 
     if (typeof $response.body === "string" && $response.body.length && $response.body.length <= MAX_BYTES) {
       var jsonBody = processJSON($response.body);
-      $done(jsonBody || undefined);
+      $done(jsonBody ? { body: jsonBody } : {});
       return;
     }
 
