@@ -1,6 +1,113 @@
-(function(){
-"use strict";
-function isAd(x){if(!x||typeof x!=="object")return false;var t=[x.type,x.card_type,x.target_type,x.content_type,x.ad_type,x.mblogtypename].filter(function(v){return typeof v==="string"}).join(" ").toLowerCase();return /(^|[_ -])(ad|ads|advert|advertisement|promotion|promoted|sponsor)([_ -]|$)/.test(t)||x.is_ad===true||x.is_ad===1||x.ad_info!=null||x.advertisement!=null||x.promoted_content!=null||x.promotion_info!=null;}
-function clean(o,depth){if(!o||typeof o!=="object"||depth>12)return false;var changed=false;Object.keys(o).forEach(function(k){var v=o[k];if(Array.isArray(v)){var n=v.filter(function(x){return !isAd(x);});if(n.length!==v.length){o[k]=n;changed=true;}o[k].forEach(function(x){if(clean(x,depth+1))changed=true;});}else if(v&&typeof v==="object"){if(isAd(v)){delete o[k];changed=true;}else if(clean(v,depth+1))changed=true;}});return changed;}
-try{if(!$response||typeof $response.body!=="string"||$response.body.length>8*1024*1024)return $done({});var j=JSON.parse($response.body),c=false;var u=($request&&$request.url)||"";if(/blocked_users/.test(u)){if(j.data&&Array.isArray(j.data.data)){j.data.data=[];c=true;}}else c=clean(j,0);$done(c?{body:JSON.stringify(j)}:{});}catch(e){$done({});}
+(function () {
+  "use strict";
+  var url = ($request && $request.url) || "";
+  var raw = $response && $response.body;
+  if (typeof raw !== "string" || !raw || raw.length > 8 * 1024 * 1024) return $done({});
+  if (/\/feed-root\/block(?:\?|$)/.test(url)) return $done({});
+  var root;
+  try { root = JSON.parse(raw); } catch (_) { return $done({}); }
+  var changed = false;
+
+  function nonEmpty(v) {
+    return v !== undefined && v !== null && v !== "" &&
+      !(Array.isArray(v) && v.length === 0) &&
+      !(typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === 0);
+  }
+  function explicitAd(item) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return false;
+    if (item.is_ad === true || item.is_ad === 1 || item.ad_state === 1 || item.ad_tag === 1 ||
+        item.is_sponsored === true || item.is_promoted === true) return true;
+    if (item.type === "ad" || item.card_type === "ad" || item.ad_type === "ad") return true;
+    if (nonEmpty(item.adjson) || nonEmpty(item.advertisement)) return true;
+    if (item.ad_info && typeof item.ad_info === "object" &&
+        (nonEmpty(item.ad_info.data) || nonEmpty(item.ad_info.ad_id) || nonEmpty(item.ad_info.ad_type))) return true;
+    if (item.promotion && typeof item.promotion === "object" &&
+        (item.promotion.type === "ad" || item.promotion.is_ad === 1 || item.promotion.is_ad === true)) return true;
+    if (Array.isArray(item.biz_type_list) &&
+        item.biz_type_list.some(function (v) { return /^(ad|advert|promotion|sponsor)$/i.test(String(v)); })) return true;
+    if (item.common_card && typeof item.common_card === "object") {
+      var card = item.common_card;
+      var elements = card.elements || card.content || [];
+      if (Array.isArray(elements) && elements.some(function (e) {
+        var t = e && (e.type || e.tag && e.tag.text || e.text);
+        return typeof t === "string" && /ad-link-card|mcn-link-card|营销推广|商业推广|广告/.test(t);
+      })) return true;
+    }
+    return false;
+  }
+  function filterList(holder, key) {
+    if (!holder || !Array.isArray(holder[key])) return;
+    var before = holder[key].length;
+    holder[key] = holder[key].filter(function (item) { return !explicitAd(item); });
+    if (holder[key].length !== before) changed = true;
+    holder[key].forEach(function (item) { cleanNode(item, 0); });
+  }
+  function cleanNode(node, depth) {
+    if (!node || typeof node !== "object" || depth > 12) return;
+    if (Array.isArray(node)) {
+      for (var i = node.length - 1; i >= 0; i--) {
+        if (explicitAd(node[i])) { node.splice(i, 1); changed = true; }
+        else cleanNode(node[i], depth + 1);
+      }
+      return;
+    }
+    if (Object.prototype.hasOwnProperty.call(node, "third_business")) {
+      delete node.third_business;
+      changed = true;
+    }
+    if (node.advertisement && typeof node.advertisement === "object") {
+      delete node.advertisement;
+      changed = true;
+    }
+    Object.keys(node).forEach(function (key) {
+      var value = node[key];
+      if (Array.isArray(value)) {
+        if (/^(data|items|comments|list|feeds|entries|messages|hot_list|hotlist)$/i.test(key)) {
+          var before = value.length;
+          node[key] = value.filter(function (item) { return !explicitAd(item); });
+          if (node[key].length !== before) changed = true;
+        }
+        node[key].forEach(function (item) { cleanNode(item, depth + 1); });
+      } else if (value && typeof value === "object") cleanNode(value, depth + 1);
+    });
+  }
+
+  try {
+    if (/\/settings\/blocked_users(?:\/|\?|$)/.test(url) || /\/people\//.test(url)) return $done({});
+    if (/\/root\/tab\/v2/.test(url)) {
+      if (Array.isArray(root.tab_list)) {
+        var tabs = root.tab_list.filter(function (item) {
+          return item && ["follow", "recommend", "hot"].indexOf(item.tab_type) !== -1;
+        });
+        if (tabs.length !== root.tab_list.length) { root.tab_list = tabs; changed = true; }
+      }
+    } else if (/\/topstory\/recommend|\/questions\/\d+\/feeds?/.test(url)) {
+      if (Array.isArray(root.data)) filterList(root, "data");
+      if (root.data && typeof root.data === "object" && Array.isArray(root.data.data)) filterList(root.data, "data");
+      if (Array.isArray(root.data)) root.data.forEach(function (x) { cleanNode(x, 0); });
+    } else if (/\/answers\/v2\/\d+|\/articles\/v\d\/\d+/.test(url)) {
+      cleanNode(root, 0);
+      if (root.data && typeof root.data === "object" && Object.prototype.hasOwnProperty.call(root.data, "third_business")) {
+        delete root.data.third_business; changed = true;
+      }
+    } else if (/\/comment_v5\/|\/comments?\/\d+\//.test(url)) {
+      if (Array.isArray(root.data)) filterList(root, "data");
+      if (Array.isArray(root.comments)) filterList(root, "comments");
+      if (root.data && Array.isArray(root.data.data)) filterList(root.data, "data");
+    } else if (/\/notifications\/v3\//.test(url)) {
+      cleanNode(root, 0);
+    } else if (/\/moments_v3/.test(url)) {
+      if (Array.isArray(root.data)) filterList(root, "data");
+      if (root.data && Array.isArray(root.data.data)) filterList(root.data, "data");
+    } else if (/\/topstory\/hot-lists/.test(url)) {
+      cleanNode(root, 0);
+    } else if (/\/search\/(preset_words|recommend_query)/.test(url)) {
+      if (Array.isArray(root.data)) filterList(root, "data");
+      if (Array.isArray(root.query_list)) filterList(root, "query_list");
+      if (Array.isArray(root.data && root.data.query_list)) filterList(root.data, "query_list");
+    } else if (/\/next-render/.test(url)) {
+      cleanNode(root, 0);
+    }
+  } catch (_) { return $done({}); }
+  return changed ? $done({ body: JSON.stringify(root) }) : $done({});
 })();
