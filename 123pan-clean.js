@@ -23,7 +23,7 @@
       else if(!/\/\s*>$/.test(match[0]))depth++;
       if(depth===0)return html.slice(0,start)+html.slice(token.lastIndex);
     }
-    return html.slice(0,start)+html.slice(openEnd);
+    return null;
   }
   try{
     var raw=$response&&$response.body;
@@ -33,7 +33,9 @@
       var tag=match[1].toLowerCase();
       if(BLOCK_TAGS.indexOf(tag)===-1||!hasAdMarker(match[0],tag))continue;
       var start=match.index,end=openTag.lastIndex;
-      html=removeBalanced(html,start,tag,end);
+      var cleaned=removeBalanced(html,start,tag,end);
+      if(cleaned===null)return $done({});
+      html=cleaned;
       openTag.lastIndex=start;
       changed=true;
     }
