@@ -56,7 +56,7 @@
 
     $done({ body: JSON.stringify(body) });
   } catch (error) {
-    // 解析失败时不改动原始响应，避免影响页面正常加载。
+
     $done({});
   }
 
@@ -71,8 +71,6 @@
         item.banner_item.some(entry => entry && entry.type === "ad");
     }
 
-    // B 站信息流中，cm / cm_v2 属于商业卡片类型。
-    // 仅按明确的广告类型标记过滤，不按标题、文案或普通跳转链接猜测。
     if (type === "cm") return true;
 
     if (type === "cm_v2") {
