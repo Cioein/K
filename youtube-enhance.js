@@ -155,7 +155,8 @@
 
     var hasPlayerAnchor = hasField(fields, 9, 2) ||
       hasField(fields, 10, 2) ||
-      hasField(fields, 4, 2);
+      hasField(fields, 4, 2) ||
+      hasField(fields, 5, 2);
     return hasPlayerAnchor;
   }
 
@@ -188,6 +189,59 @@
     return changed ? concat(output) : null;
   }
 
+  function cleanPlayerJSON(node, depth) {
+    if (!node || typeof node !== "object" || depth > 20) return false;
+    var changed = false;
+    var drop = {
+      adPlacements: 1,
+      adSlots: 1,
+      playerAds: 1,
+      displayAdRenderer: 1,
+      instreamVideoAdRenderer: 1,
+      adSlotRenderer: 1,
+      adBreakServiceRenderer: 1,
+      promotedVideoRenderer: 1,
+      compactPromotedVideoRenderer: 1
+    };
+
+    if (Array.isArray(node)) {
+      for (var i = node.length - 1; i >= 0; i--) {
+        var item = node[i];
+        if (item && typeof item === "object") {
+          var keys = Object.keys(item), isAd = false;
+          for (var j = 0; j < keys.length; j++) {
+            if (drop[keys[j]]) { isAd = true; break; }
+          }
+          if (isAd) {
+            node.splice(i, 1);
+            changed = true;
+            continue;
+          }
+        }
+        if (cleanPlayerJSON(item, depth + 1)) changed = true;
+      }
+      return changed;
+    }
+
+    var names = Object.keys(node);
+    for (var k = 0; k < names.length; k++) {
+      var name = names[k];
+      if (drop[name]) {
+        delete node[name];
+        changed = true;
+        continue;
+      }
+      if (name === "playbackTracking" && node[name] &&
+          typeof node[name] === "object" &&
+          Object.prototype.hasOwnProperty.call(node[name], "pageadViewthroughconversion")) {
+        delete node[name].pageadViewthroughconversion;
+        changed = true;
+      }
+      if (cleanPlayerJSON(node[name], depth + 1)) changed = true;
+    }
+    return changed;
+  }
+
   function processJSON(text) {
     var root = JSON.parse(text);
     if (!root || typeof root !== "object" || Array.isArray(root)) return null;
@@ -196,24 +250,7 @@
       (root.streamingData || root.videoDetails || root.captions);
     if (!hasPlayerShape) return null;
 
-    var changed = false;
-    if (Array.isArray(root.adPlacements) && root.adPlacements.length) {
-      root.adPlacements = [];
-      changed = true;
-    }
-    if (Array.isArray(root.adSlots) && root.adSlots.length) {
-      root.adSlots = [];
-      changed = true;
-    }
-    if (Array.isArray(root.playerAds) && root.playerAds.length) {
-      root.playerAds = [];
-      changed = true;
-    }
-    if (root.playbackTracking && root.playbackTracking.pageadViewthroughconversion) {
-      delete root.playbackTracking.pageadViewthroughconversion;
-      changed = true;
-    }
-    return changed ? JSON.stringify(root) : null;
+    return cleanPlayerJSON(root, 0) ? JSON.stringify(root) : null;
   }
 
   try {
