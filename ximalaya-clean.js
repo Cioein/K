@@ -1,7 +1,7 @@
 (function () {
   const url = ($request && $request.url) || "";
   const raw = $response && $response.body;
-  if (!url || typeof raw !== "string") return $done({});
+  if (!url || typeof raw !== "string" || raw.length > 8 * 1024 * 1024) return $done({});
   let obj;
   try { obj = JSON.parse(raw); } catch (_) { return $done({}); }
 
