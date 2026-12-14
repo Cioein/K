@@ -105,7 +105,7 @@
     var fallbackActive = 0;
 
     function pumpFallback() {
-      while (fallbackActive < 2 && fallbackQueue.length) {
+      while (fallbackActive < 4 && fallbackQueue.length) {
         (function (job) {
           fallbackActive++;
           Promise.resolve().then(function () {
@@ -156,9 +156,20 @@
     }
 
     var groups = [];
-    for (var offset = 0; offset < missing.length; offset += 18) {
-      groups.push(missing.slice(offset, offset + 18));
+    var currentGroup = [];
+    var currentChars = 0;
+    for (var offset = 0; offset < missing.length; offset++) {
+      var candidate = missing[offset];
+      var candidateSize = candidate.text.length + 16;
+      if (currentGroup.length && (currentGroup.length >= 30 || currentChars + candidateSize > 2800)) {
+        groups.push(currentGroup);
+        currentGroup = [];
+        currentChars = 0;
+      }
+      currentGroup.push(candidate);
+      currentChars += candidateSize;
     }
+    if (currentGroup.length) groups.push(currentGroup);
 
     function runGroup(group) {
       if (!group.length) return Promise.resolve();
@@ -199,7 +210,10 @@
       var group = groups[nextGroup++];
       return runGroup(group).then(worker);
     }
-    return Promise.all([worker(), worker()]).then(function () {
+    var workers = [];
+    var workerCount = Math.min(4, groups.length);
+    for (var w = 0; w < workerCount; w++) workers.push(worker());
+    return Promise.all(workers).then(function () {
       for (var i = 0; i < duplicates.length; i++) {
         var duplicate = duplicates[i];
         output[duplicate.index] = output[duplicate.primary] || "";
