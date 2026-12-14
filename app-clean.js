@@ -66,8 +66,10 @@
         }
       }
     } else if (/\/wp-json\/[a-zA-Z0-9_-]+\/(?:mp\/)?v\d+\/posts/.test(url)) {
+      let visitedNodes = 0;
       const clean = (node, depth) => {
         if (!node || typeof node !== "object" || depth > 32) return;
+        if (++visitedNodes > 50000) throw new Error("response node limit");
         if (Array.isArray(node)) {
           for (const item of node) clean(item, depth + 1);
           return;
