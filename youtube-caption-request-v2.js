@@ -35,15 +35,13 @@
       return;
     }
 
-    var lang = String(parsed.query.lang || "").toLowerCase();
-    var kind = String(parsed.query.kind || "").toLowerCase();
+    var lang = String(parsed.query.lang || "").trim().toLowerCase().replace(/_/g, "-");
     var fmt = String(parsed.query.fmt || "").toLowerCase();
     var target = String(parsed.query.tlang || "").toLowerCase();
-    var english = /^en(?:[-_]|$)/.test(lang);
-    var englishAuto = english;
-    var chineseTarget = /^(zh|zh-cn|zh-hans|zh-hans-cn)$/.test(target);
+    var sourceLang = lang.split("-")[0];
+    var sourceIsChinese = /^(zh|cmn|yue)$/.test(sourceLang);
 
-    if (!englishAuto && !chineseTarget) {
+    if (!lang || sourceIsChinese || /^(und|unknown|mul)$/.test(sourceLang)) {
       finish({});
       return;
     }
@@ -57,7 +55,7 @@
 
     var now = Date.now();
     var meta = {
-      sourceLang: "en",
+      sourceLang: lang,
       targetLang: "zh-CN",
       format: fmt || "unknown",
       createdAt: now,
@@ -72,7 +70,7 @@
       return;
     }
 
-    console.log("YT caption v2: captured English ASR session " + String(session));
+    console.log("YT caption v2: captured " + lang + " caption session " + String(session));
     finish({});
   } catch (error) {
     console.log("YT caption request v2 passthrough: " + String(error));
