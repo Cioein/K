@@ -10,12 +10,7 @@
     let changed = 0;
 
     const stack = [body];
-    let visited = 0;
     while (stack.length) {
-      if (++visited > 30000) {
-        $done({});
-        return;
-      }
       const value = stack.pop();
       if (!value || typeof value !== "object") continue;
 
