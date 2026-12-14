@@ -8,7 +8,7 @@ if (typeof bodyText !== "string" || !bodyText || bodyText.length > 8 * 1024 * 10
     const body = JSON.parse(bodyText);
     let changed = false;
 
-    if (/mtop\\.taobao\\.wireless\\.home\\.splash\\.awesome\\.get/i.test(requestUrl)) {
+    if (/mtop\.taobao\.wireless\.home\.splash\.awesome\.get/i.test(requestUrl)) {
       const sections = body?.data?.containers?.splash_home_base?.base?.sections;
       if (Array.isArray(sections)) {
         for (const section of sections) {
@@ -32,7 +32,7 @@ if (typeof bodyText !== "string" || !bodyText || bodyText.length > 8 * 1024 * 10
           }
         }
       }
-    } else if (/mtop\\.taobao\\.cloudvideo\\.video\\.query/i.test(requestUrl)) {
+    } else if (/mtop\.taobao\.cloudvideo\.video\.query/i.test(requestUrl)) {
       const data = body?.data;
       if (data && typeof data === "object") {
         if (data.duration !== undefined) { data.duration = "0"; changed = true; }
@@ -43,13 +43,13 @@ if (typeof bodyText !== "string" || !bodyText || bodyText.length > 8 * 1024 * 10
           }
         }
       }
-    } else if (/mtop\\.alibaba\\.advertisementservice\\.getadv/i.test(requestUrl) ||
-               (/mtop\\.etao\\.noah\\.query/i.test(requestUrl) && /tao_splash/i.test(requestUrl))) {
+    } else if (/mtop\.alibaba\.advertisementservice\.getadv/i.test(requestUrl) ||
+               (/mtop\.etao\.noah\.query/i.test(requestUrl) && /tao_splash/i.test(requestUrl))) {
       if (body.data && typeof body.data === "object") {
         body.data = {};
         changed = true;
       }
-    } else if (/^https:\\/\\/poplayer\\.template\\.alibaba\\.com\\//i.test(requestUrl)) {
+    } else if (/^https:\/\/poplayer\.template\.alibaba\.com\//i.test(requestUrl)) {
       for (const holder of [body.res, body.mainRes]) {
         if (!holder || typeof holder !== "object") continue;
         for (const key of ["images", "videos"]) {
