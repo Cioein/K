@@ -108,7 +108,9 @@
       while (fallbackActive < 2 && fallbackQueue.length) {
         (function (job) {
           fallbackActive++;
-          getOne(job.item.text, source).then(function (translated) {
+          Promise.resolve().then(function () {
+            return getOne(job.item.text, source);
+          }).then(function (translated) {
             if (translated) {
               output[job.item.index] = translated;
               putCache(job.item.text, source, translated);
