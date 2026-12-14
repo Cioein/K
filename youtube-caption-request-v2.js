@@ -55,12 +55,13 @@
       return;
     }
 
+    var now = Date.now();
     var meta = {
       sourceLang: "en",
       targetLang: "zh-CN",
       format: fmt || "unknown",
-      createdAt: Date.now(),
-      expiresAt: Date.now() + 90000
+      createdAt: now,
+      expiresAt: now + 90000
     };
     $prefs.setValueForKey(JSON.stringify(meta), "yt_caption_v2_" + String(session));
 
