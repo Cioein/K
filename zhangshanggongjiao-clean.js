@@ -6,11 +6,9 @@
   try {
     var root = JSON.parse(raw);
     var stack = [root];
-    var visited = 0;
     var changed = false;
 
     while (stack.length) {
-      if (++visited > 20000) return $done({});
       var node = stack.pop();
       if (!node || typeof node !== "object") continue;
 
