@@ -16,19 +16,26 @@ if (typeof bodyText !== "string" || !bodyText || bodyText.length > 8 * 1024 * 10
           if (!Array.isArray(slots)) continue;
           for (const slot of slots) {
             if (!slot || typeof slot !== "object") continue;
-            slot.imgUrl = "";
-            slot.videoUrl = "";
-            slot.startTime = "0";
-            slot.endTime = "0";
-            slot.gmtStartMs = "0";
-            slot.gmtEndMs = "0";
-            slot.coldStart = "false";
-            slot.hotStart = "false";
-            slot.waitTime = "0";
-            slot.times = "0";
-            slot.enable4G = "false";
-            slot.haveVoice = "false";
-            changed = true;
+            const disabledFields = {
+              imgUrl: "",
+              videoUrl: "",
+              startTime: "0",
+              endTime: "0",
+              gmtStartMs: "0",
+              gmtEndMs: "0",
+              coldStart: "false",
+              hotStart: "false",
+              waitTime: "0",
+              times: "0",
+              enable4G: "false",
+              haveVoice: "false"
+            };
+            for (const key of Object.keys(disabledFields)) {
+              if (slot[key] !== disabledFields[key]) {
+                slot[key] = disabledFields[key];
+                changed = true;
+              }
+            }
           }
         }
       }
