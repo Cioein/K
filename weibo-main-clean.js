@@ -622,11 +622,7 @@ function updateProfileSkin(item, k) {
 	}
 }
 
-let profileTraversalNodes = 0;
 function removeMoreFunctions(node) {
-  if (node && typeof node === 'object' && ++profileTraversalNodes > 50000) {
-    throw new Error('profile response node limit');
-  }
   if (Array.isArray(node)) {
     return node
       .filter(value => {
@@ -678,7 +674,6 @@ function isProfilePromoNode(node) {
 
 function pruneProfilePromotions(node) {
 	if (!node || typeof node !== 'object') return false;
-	if (++profileTraversalNodes > 50000) throw new Error('profile response node limit');
 	let changed = false;
 
 	if (Array.isArray(node)) {
