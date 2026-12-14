@@ -26,8 +26,10 @@
       return false;
     };
 
+    let visitedNodes = 0;
     const walk = (value, depth) => {
       if (!value || typeof value !== "object" || depth > 32) return;
+      if (++visitedNodes > 50000) throw new Error("response node limit");
       if (Array.isArray(value)) {
         for (const item of value) walk(item, depth + 1);
         return;
