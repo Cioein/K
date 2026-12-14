@@ -10,10 +10,8 @@
     var title = [x.title, x.desc, x.description, x.label].filter(function(v){return typeof v==="string";}).join(" ");
     return /^(广告|推广|商业推广)$/.test(title.trim());
   }
-  var visitedNodes = 0;
   function clean(o, depth) {
     if (!o || typeof o !== "object" || depth > 14) return false;
-    if (++visitedNodes > 50000) throw new Error("response node limit");
     var changed = false;
     if (Array.isArray(o)) {
       for (var i=o.length-1;i>=0;i--) {
