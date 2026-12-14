@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   var MAX_BODY = 1024 * 1024;
-  var MAX_CUES = 100;
+  var MAX_CUES = 300;
   var TARGET = "zh-CN";
 
   function finish(body) {
@@ -31,7 +31,6 @@
       var key = "yt_caption_v2_" + String(session);
       var raw = $prefs.valueForKey(key);
       if (!raw) return null;
-      $prefs.removeValueForKey(key);
       var meta = JSON.parse(raw);
       if (!meta || !meta.expiresAt || Date.now() > meta.expiresAt) return null;
       return meta;
@@ -108,15 +107,19 @@
       else missing.push({ index: i, text: cues[i].text });
     }
 
-    function runBatch(offset) {
-      var group = missing.slice(offset, offset + 18);
-      if (!group.length) return Promise.resolve(output);
+    var groups = [];
+    for (var offset = 0; offset < missing.length; offset += 18) {
+      groups.push(missing.slice(offset, offset + 18));
+    }
+
+    function runGroup(group) {
+      if (!group.length) return Promise.resolve();
       var lines = group.map(function (item) {
         return "@@QX" + item.index + "@@ " + item.text;
       });
       var url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" +
         encodeURIComponent(source || "en") + "&tl=" + TARGET + "&dt=t";
-      var batch = $task.fetch({
+      return $task.fetch({
         url: url, method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "Accept": "application/json" },
         body: "q=" + encodeURIComponent(lines.join("\n"))
@@ -154,9 +157,15 @@
           });
         }));
       });
-      return batch.then(function () { return runBatch(offset + group.length); });
     }
-    return runBatch(0);
+
+    var nextGroup = 0;
+    function worker() {
+      if (nextGroup >= groups.length) return Promise.resolve();
+      var group = groups[nextGroup++];
+      return runGroup(group).then(worker);
+    }
+    return Promise.all([worker(), worker()]).then(function () { return output; });
   }
 
   function xmlCues(body) {
