@@ -121,10 +121,21 @@
   function translate(cues, source) {
     var output = new Array(cues.length);
     var missing = [];
+    var duplicates = [];
+    var pendingByText = Object.create(null);
     for (var i = 0; i < cues.length; i++) {
       var cached = getCache(cues[i].text, source);
-      if (cached) output[i] = cached;
-      else missing.push({ index: i, text: cues[i].text });
+      if (cached) {
+        output[i] = cached;
+        continue;
+      }
+      var textKey = JSON.stringify([source || "en", cues[i].text]);
+      if (Object.prototype.hasOwnProperty.call(pendingByText, textKey)) {
+        duplicates.push({ index: i, primary: pendingByText[textKey] });
+      } else {
+        pendingByText[textKey] = i;
+        missing.push({ index: i, text: cues[i].text });
+      }
     }
 
     var groups = [];
@@ -185,7 +196,13 @@
       var group = groups[nextGroup++];
       return runGroup(group).then(worker);
     }
-    return Promise.all([worker(), worker()]).then(function () { return output; });
+    return Promise.all([worker(), worker()]).then(function () {
+      for (var i = 0; i < duplicates.length; i++) {
+        var duplicate = duplicates[i];
+        output[duplicate.index] = output[duplicate.primary] || "";
+      }
+      return output;
+    });
   }
 
   function xmlCues(body) {
