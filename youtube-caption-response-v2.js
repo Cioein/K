@@ -69,6 +69,26 @@
     } catch (_) {}
   }
 
+
+  function runLimited(items, limit, worker) {
+    var next = 0;
+    var count = Math.min(limit, items.length);
+    var workers = [];
+    for (var i = 0; i < count; i++) {
+      workers.push((function () {
+        function step() {
+          if (next >= items.length) return Promise.resolve();
+          var item = items[next++];
+          return Promise.resolve().then(function () {
+            return worker(item);
+          }).then(step);
+        }
+        return step();
+      })());
+    }
+    return Promise.all(workers);
+  }
+
   function parseGoogle(body) {
     var data = JSON.parse(body);
     if (!Array.isArray(data) || !Array.isArray(data[0])) return "";
@@ -138,24 +158,24 @@
           } else failed.push(item);
         }
         if (!failed.length) return;
-        return Promise.all(failed.map(function (item) {
+        return runLimited(failed, 2, function (item) {
           return getOne(item.text, source).then(function (translated) {
             if (translated) {
               output[item.index] = translated;
               putCache(item.text, source, translated);
             }
           });
-        }));
+        });
       }).catch(function (error) {
         console.log("YT caption batch failed: " + String(error));
-        return Promise.all(group.map(function (item) {
+        return runLimited(group, 2, function (item) {
           return getOne(item.text, source).then(function (translated) {
             if (translated) {
               output[item.index] = translated;
               putCache(item.text, source, translated);
             }
           });
-        }));
+        });
       });
     }
 
