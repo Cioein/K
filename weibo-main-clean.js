@@ -147,7 +147,8 @@ if (typeof body !== "string" || !body || body.length > 8 * 1024 * 1024) {
 			log("匹配方法：" + method);
 			const data = JSON.parse(body);
 			handlerMap[method](data);
-			$.done({body: JSON.stringify(data)});
+			const cleaned = JSON.stringify(data);
+			$.done(cleaned !== body ? {body: cleaned} : {});
 		} catch (error) {
 			console.log("微博主脚本：响应处理失败，保留原始内容：" + error.message);
 			$.done({});
