@@ -105,7 +105,7 @@
     var fallbackActive = 0;
 
     function pumpFallback() {
-      while (fallbackActive < 4 && fallbackQueue.length) {
+      while (fallbackActive < 6 && fallbackQueue.length) {
         (function (job) {
           fallbackActive++;
           Promise.resolve().then(function () {
@@ -211,7 +211,7 @@
       return runGroup(group).then(worker);
     }
     var workers = [];
-    var workerCount = Math.min(4, groups.length);
+    var workerCount = Math.min(6, groups.length);
     for (var w = 0; w < workerCount; w++) workers.push(worker());
     return Promise.all(workers).then(function () {
       for (var i = 0; i < duplicates.length; i++) {
