@@ -70,25 +70,6 @@
   }
 
 
-  function runLimited(items, limit, worker) {
-    var next = 0;
-    var count = Math.min(limit, items.length);
-    var workers = [];
-    for (var i = 0; i < count; i++) {
-      workers.push((function () {
-        function step() {
-          if (next >= items.length) return Promise.resolve();
-          var item = items[next++];
-          return Promise.resolve().then(function () {
-            return worker(item);
-          }).then(step);
-        }
-        return step();
-      })());
-    }
-    return Promise.all(workers);
-  }
-
   function parseGoogle(body) {
     var data = JSON.parse(body);
     if (!Array.isArray(data) || !Array.isArray(data[0])) return "";
@@ -120,6 +101,40 @@
 
   function translate(cues, source) {
     var output = new Array(cues.length);
+    var fallbackQueue = [];
+    var fallbackActive = 0;
+
+    function pumpFallback() {
+      while (fallbackActive < 2 && fallbackQueue.length) {
+        (function (job) {
+          fallbackActive++;
+          getOne(job.item.text, source).then(function (translated) {
+            if (translated) {
+              output[job.item.index] = translated;
+              putCache(job.item.text, source, translated);
+            }
+          }).then(function () {
+            fallbackActive--;
+            job.resolve();
+            pumpFallback();
+          }, function () {
+            fallbackActive--;
+            job.resolve();
+            pumpFallback();
+          });
+        })(fallbackQueue.shift());
+      }
+    }
+
+    function runFallback(items) {
+      return Promise.all(items.map(function (item) {
+        return new Promise(function (resolve) {
+          fallbackQueue.push({ item: item, resolve: resolve });
+          pumpFallback();
+        });
+      }));
+    }
+
     var missing = [];
     var duplicates = [];
     var pendingByText = Object.create(null);
@@ -169,24 +184,10 @@
           } else failed.push(item);
         }
         if (!failed.length) return;
-        return runLimited(failed, 2, function (item) {
-          return getOne(item.text, source).then(function (translated) {
-            if (translated) {
-              output[item.index] = translated;
-              putCache(item.text, source, translated);
-            }
-          });
-        });
+        return runFallback(failed);
       }).catch(function (error) {
         console.log("YT caption batch failed: " + String(error));
-        return runLimited(group, 2, function (item) {
-          return getOne(item.text, source).then(function (translated) {
-            if (translated) {
-              output[item.index] = translated;
-              putCache(item.text, source, translated);
-            }
-          });
-        });
+        return runFallback(group);
       });
     }
 
