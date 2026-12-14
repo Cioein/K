@@ -204,7 +204,8 @@ try {
   $done({});
   return;
 }
-$done({body:JSON.stringify(resp_data)});
+const cleaned = JSON.stringify(resp_data);
+$done(cleaned !== body ? {body: cleaned} : {});
 
 function processPayload(payload) {
   if (!payload) {
