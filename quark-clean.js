@@ -9,8 +9,10 @@
     if (present(x.adInfo)||present(x.ad_info)||present(x.advertisement)||present(x.advertising)||present(x.advertId)||present(x.ad_id)) return true;
     return false;
   }
+  var visitedNodes = 0;
   function walk(node, depth) {
     if (!node || typeof node !== "object" || depth > 16) return false;
+    if (++visitedNodes > 50000) throw new Error("response node limit");
     var changed=false;
     if (Array.isArray(node)) {
       for (var i=node.length-1;i>=0;i--) {
