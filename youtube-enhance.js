@@ -189,11 +189,8 @@
     return changed ? concat(output) : null;
   }
 
-  var visitedJSONNodes = 0;
-
   function cleanPlayerJSON(node, depth) {
     if (!node || typeof node !== "object" || depth > 20) return false;
-    if (++visitedJSONNodes > 50000) throw new Error("player JSON node limit");
     var changed = false;
     var drop = {
       adPlacements: 1,
@@ -253,7 +250,6 @@
       (root.streamingData || root.videoDetails || root.captions);
     if (!hasPlayerShape) return null;
 
-    visitedJSONNodes = 0;
     return cleanPlayerJSON(root, 0) ? JSON.stringify(root) : null;
   }
 
