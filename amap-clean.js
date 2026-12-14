@@ -13,7 +13,7 @@
   let changed = false;
   const has = (value, key) => value && Object.prototype.hasOwnProperty.call(value, key);
   const setEmpty = (value, key) => {
-    if (value && value[key]) {
+    if (value && value[key] && (!Array.isArray(value[key]) || value[key].length > 0)) {
       value[key] = [];
       changed = true;
     }
@@ -33,14 +33,19 @@
       const ads = obj.data && obj.data.ad;
       if (Array.isArray(ads)) {
         for (const item of ads) {
-          if (item && item.set && item.set.setting) {
+          if (item && item.set && item.set.setting && item.set.setting.display_time !== 0) {
             item.set.setting.display_time = 0;
             changed = true;
           }
           if (item && Array.isArray(item.creative) && item.creative[0]) {
-            item.creative[0].start_time = 0x8585fb80;
-            item.creative[0].end_time = 0x8585fb80;
-            changed = true;
+            if (item.creative[0].start_time !== 0x8585fb80) {
+              item.creative[0].start_time = 0x8585fb80;
+              changed = true;
+            }
+            if (item.creative[0].end_time !== 0x8585fb80) {
+              item.creative[0].end_time = 0x8585fb80;
+              changed = true;
+            }
           }
         }
       }
