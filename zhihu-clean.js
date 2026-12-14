@@ -49,10 +49,8 @@
     if (holder[key].length !== before) changed = true;
     holder[key].forEach(function (item) { cleanNode(item, 0); });
   }
-  var visitedNodes = 0;
   function cleanNode(node, depth) {
     if (!node || typeof node !== "object" || depth > 12) return;
-    if (++visitedNodes > 50000) throw new Error("response node limit");
     if (Array.isArray(node)) {
       for (var i = node.length - 1; i >= 0; i--) {
         if (explicitAd(node[i])) { node.splice(i, 1); changed = true; }
