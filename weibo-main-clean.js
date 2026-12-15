@@ -44,7 +44,6 @@ try {
 		Object.assign(mainConfig, savedConfig);
 	}
 } catch (error) {
-	console.log('微博主脚本：主配置读取失败，使用默认配置');
 }
 
 let itemMenusConfig = {
@@ -80,7 +79,6 @@ try {
 		Object.assign(itemMenusConfig, savedConfig);
 	}
 } catch (error) {
-	console.log('微博主脚本：菜单配置读取失败，使用默认配置');
 }
 
 const modifyCardsUrls = ['/cardlist', 'video/community_tab', '/searchall'];
@@ -150,7 +148,6 @@ if (typeof body !== "string" || !body || body.length > 8 * 1024 * 1024) {
 			const cleaned = JSON.stringify(data);
 			$.done(cleaned !== body ? {body: cleaned} : {});
 		} catch (error) {
-			console.log("微博主脚本：响应处理失败，保留原始内容：" + error.message);
 			$.done({});
 		}
 	}
@@ -588,7 +585,6 @@ function updateFollowOrder(item) {
 			}
 		}
 	} catch (error) {
-		console.log('updateFollowOrder fail');
 	}
 }
 
@@ -618,7 +614,6 @@ function updateProfileSkin(item, k) {
 		}
 		log('updateProfileSkin success');
 	} catch (error) {
-		console.log('updateProfileSkin fail');
 	}
 }
 
@@ -821,7 +816,6 @@ function nextVideoHandler(data) {
 	if (mainConfig.removeNextVideo) {
 		data.statuses = [];
 		data.tab_list = [];
-		console.log('nextVideoHandler');
 	}
 }
 
@@ -850,7 +844,6 @@ function skinPreviewHandler(data) {
 
 function log(data) {
 	if (mainConfig.isDebug) {
-		console.log(data);
 	}
 }
 
