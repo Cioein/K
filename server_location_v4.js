@@ -1,43 +1,35 @@
-try {
-  if (!$response || $response.statusCode != 200 || !$response.body) {
-    $done(null);
-  } else {
-    var obj = JSON.parse($response.body);
-    if (!obj || obj.success !== true) {
+if (!$response || $response.statusCode !== 200 || !$response.body) {
+  $done(null);
+} else {
+  try {
+    var data = JSON.parse($response.body);
+    var ip = data.query || "";
+    var region = data.regionName || data.region || data.city || data.country || "未知地区";
+    var city = data.city || "";
+    var code = data.countryCode || "";
+    var flags = {
+      CN: "🇨🇳", HK: "🇭🇰", MO: "🇲🇴", TW: "🇹🇼",
+      US: "🇺🇸", JP: "🇯🇵", KR: "🇰🇷", SG: "🇸🇬",
+      GB: "🇬🇧", DE: "🇩🇪", FR: "🇫🇷", NL: "🇳🇱",
+      CA: "🇨🇦", AU: "🇦🇺", RU: "🇷🇺", IN: "🇮🇳",
+      TH: "🇹🇭", MY: "🇲🇾", ID: "🇮🇩", VN: "🇻🇳",
+      PH: "🇵🇭", TR: "🇹🇷", AE: "🇦🇪", CH: "🇨🇭",
+      IT: "🇮🇹", ES: "🇪🇸", SE: "🇸🇪", NO: "🇳🇴",
+      FI: "🇫🇮", NZ: "🇳🇿", BR: "🇧🇷", MX: "🇲🇽"
+    };
+    var flag = flags[code] || "";
+    var place = region;
+    if (city && city !== region) {
+      place = region + " " + city;
+    }
+    var title = flag ? flag + " " + place : place;
+    var description = "地区: " + place + "\nIP: " + ip;
+    if (!ip) {
       $done(null);
     } else {
-      var ip = obj.ip || "";
-      var country = obj.country || "";
-      var region = obj.region || "";
-      var city = obj.city || "";
-      var isp = (obj.connection && obj.connection.isp) || "未知运营商";
-      var code = obj.country_code || "";
-      var flags = {
-        CN: "🇨🇳", HK: "🇭🇰", MO: "🇲🇴", TW: "🇹🇼",
-        US: "🇺🇸", SG: "🇸🇬", JP: "🇯🇵", KR: "🇰🇷",
-        GB: "🇬🇧", DE: "🇩🇪", FR: "🇫🇷", NL: "🇳🇱",
-        CA: "🇨🇦", AU: "🇦🇺", IN: "🇮🇳", RU: "🇷🇺",
-        TH: "🇹🇭", MY: "🇲🇾", ID: "🇮🇩", VN: "🇻🇳",
-        PH: "🇵🇭", TR: "🇹🇷", AE: "🇦🇪", CH: "🇨🇭",
-        IT: "🇮🇹", ES: "🇪🇸", SE: "🇸🇪", NO: "🇳🇴",
-        FI: "🇫🇮", NZ: "🇳🇿", BR: "🇧🇷", MX: "🇲🇽"
-      };
-      var flag = (obj.flag && obj.flag.emoji) || flags[code] || "";
-      var place = [country, region, city].filter(function (v, i, a) {
-        return v && a.indexOf(v) === i;
-      }).join(" ");
-      if (!place) place = "未知地区";
-      var title = (flag ? flag + " " : "") + place;
-      var subtitle = ip + (isp ? " · " + isp : "");
-      var description =
-        "地区:" + place +
-        "\nIP:" + ip +
-        "\n运营商:" + isp +
-        "\nASN:" + ((obj.connection && obj.connection.asn) || "未提供") +
-        "\n时区:" + ((obj.timezone && obj.timezone.id) || "未提供");
-      $done({ title: title, subtitle: subtitle, ip: ip, description: description });
+      $done({ title: title, subtitle: ip, ip: ip, description: description });
     }
+  } catch (e) {
+    $done(null);
   }
-} catch (error) {
-  $done(null);
 }
