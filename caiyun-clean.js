@@ -35,13 +35,7 @@ if (!data || typeof data !== "object" || Array.isArray(data)) {
   if (Array.isArray(data.data)) data.data = [];
   done(data);
 } else if (/\/operation\/features(?:\?|$)/.test(url)) {
-  if (Array.isArray(data.data)) {
-    data.data = data.data.filter(item =>
-      !item || typeof item !== "object" ||
-      typeof item.url !== "string" ||
-      item.url.indexOf("cy://") === 0
-    );
-  }
+  if (Array.isArray(data.data)) data.data = [];
   done(data);
 } else if (/\/campaigns(?:\?|$)/.test(url)) {
   if (Array.isArray(data.campaigns)) data.campaigns = [];
