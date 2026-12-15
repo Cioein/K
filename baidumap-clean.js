@@ -194,7 +194,6 @@
     out.set(newHead,4);out.set(payload,4+newHead.length);
     return $done({bodyBytes:out.buffer});
   } catch(e) {
-    console.log("Baidu Map protobuf passthrough: "+String(e));
     return $done({});
   }
 })();
