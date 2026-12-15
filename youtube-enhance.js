@@ -282,7 +282,6 @@
 
     $done();
   } catch (error) {
-    console.log("YouTube enhance passthrough: " + String(error));
     $done();
   }
 })();
