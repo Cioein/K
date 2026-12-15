@@ -23,57 +23,49 @@
         changed = true;
       }
     } else if (url.includes("/resource/show/tab/v2")) {
-      if (Array.isArray(data.tab)) {
-        const filtered = data.tab.filter(item =>
+      if (Array.isArray(data.tab) && data.tab.some(item =>
+        !item || !["推荐", "热门"].includes(item.name)
+      )) {
+        data.tab = data.tab.filter(item =>
           item && ["推荐", "热门"].includes(item.name)
         );
-        if (filtered.length !== data.tab.length) {
-          data.tab = filtered;
-          changed = true;
-          changed = fixPos(data.tab) || changed;
-        }
+        changed = true;
+        changed = fixPos(data.tab) || changed;
       }
 
-      if (Array.isArray(data.top)) {
-        const filtered = data.top.filter(item => !item || item.name !== "游戏中心");
-        if (filtered.length !== data.top.length) {
-          data.top = filtered;
-          changed = true;
-          changed = fixPos(data.top) || changed;
-        }
+      if (Array.isArray(data.top) && data.top.some(item => item && item.name === "游戏中心")) {
+        data.top = data.top.filter(item => !item || item.name !== "游戏中心");
+        changed = true;
+        changed = fixPos(data.top) || changed;
       }
 
-      if (Array.isArray(data.bottom)) {
-        const filtered = data.bottom.filter(item =>
+      if (Array.isArray(data.bottom) && data.bottom.some(item =>
+        item && (item.name === "发布" || item.name === "关注" ||
+          item.name === "会员购" || item.tab_id === "会员购Bottom")
+      )) {
+        data.bottom = data.bottom.filter(item =>
           !item ||
           (item.name !== "发布" &&
            item.name !== "关注" &&
            item.name !== "会员购" &&
            item.tab_id !== "会员购Bottom")
         );
-        if (filtered.length !== data.bottom.length) {
-          data.bottom = filtered;
-          changed = true;
-          changed = fixPos(data.bottom) || changed;
-        }
+        changed = true;
+        changed = fixPos(data.bottom) || changed;
       }
     } else if (url.includes("/x/v2/search/square")) {
-      if (Array.isArray(data)) {
-        const filtered = data.filter(module =>
+      if (Array.isArray(data) && data.some(module =>
+        module && ["trending", "recommend"].includes(module.type)
+      )) {
+        body.data = data.filter(module =>
           !module || !["trending", "recommend"].includes(module.type)
         );
-        if (filtered.length !== data.length) {
-          body.data = filtered;
-          changed = true;
-        }
+        changed = true;
       }
     } else if (url.includes("/x/v2/feed/index")) {
-      if (Array.isArray(data.items)) {
-        const filtered = data.items.filter(item => !isAdCard(item));
-        if (filtered.length !== data.items.length) {
-          data.items = filtered;
-          changed = true;
-        }
+      if (Array.isArray(data.items) && data.items.some(isAdCard)) {
+        data.items = data.items.filter(item => !isAdCard(item));
+        changed = true;
       }
     }
 
