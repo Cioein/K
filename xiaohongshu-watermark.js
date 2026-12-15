@@ -34,13 +34,11 @@
       }
     }
     if (changed > 0) {
-      console.log("小红书去水印：处理媒体配置 " + changed + " 项");
       $done({ body: JSON.stringify(body) });
     } else {
       $done({});
     }
   } catch (e) {
-    console.log("小红书去水印：响应解析失败，返回原内容");
     $done({});
   }
 })();
