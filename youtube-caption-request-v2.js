@@ -48,7 +48,6 @@
 
     var session = req.sessionIndex;
     if (session === undefined || session === null || String(session) === "") {
-      console.log("YT caption v2: missing sessionIndex; passthrough");
       finish({});
       return;
     }
@@ -65,15 +64,12 @@
 
     if (target) {
       var path = cleanPath(req.path || parsed.rawPath);
-      console.log("YT caption v2: removed tlang for session " + String(session));
       finish({ path: path });
       return;
     }
 
-    console.log("YT caption v2: captured " + lang + " caption session " + String(session));
     finish({});
   } catch (error) {
-    console.log("YT caption request v2 passthrough: " + String(error));
     finish({});
   }
 })();
