@@ -199,7 +199,6 @@
         if (!failed.length) return;
         return runFallback(failed);
       }).catch(function (error) {
-        console.log("YT caption batch failed: " + String(error));
         return runFallback(group);
       });
     }
@@ -245,7 +244,6 @@
     var meta = metaForSession();
     var original = $response.body;
     if (!meta || !original || original.length > MAX_BODY) {
-      console.log("YT caption v2: no session metadata or body out of range");
       finish();
       return;
     }
@@ -268,7 +266,6 @@
         }
         finish(JSON.stringify(json));
       }).catch(function (error) {
-        console.log("YT caption JSON3 passthrough: " + String(error));
         finish();
       });
       return;
@@ -276,7 +273,6 @@
 
     var parsed = xmlCues(original);
     if (!parsed) {
-      console.log("YT caption v2: unknown caption format");
       finish();
       return;
     }
@@ -294,11 +290,9 @@
       result += original.slice(cursor);
       finish(result !== original ? result : undefined);
     }).catch(function (error) {
-      console.log("YT caption XML passthrough: " + String(error));
       finish();
     });
   } catch (error) {
-    console.log("YT caption v2 fatal passthrough: " + String(error));
     finish();
   }
 })();
