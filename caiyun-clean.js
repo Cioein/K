@@ -21,12 +21,11 @@ if (!data || typeof data !== "object" || Array.isArray(data)) {
   done({ status: data.status || "ok", activities: [] });
 } else if (/\/operation\/homefeatures(?:\?|$)/.test(url)) {
   if (Array.isArray(data.data)) data.data = [];
-  else if (Array.isArray(data)) data.length = 0;
   done(data);
 } else if (/\/operation\/feeds(?:\?|$)/.test(url)) {
   if (Array.isArray(data.data)) {
     data.data = data.data.filter(item =>
-      item && typeof item === "object" &&
+      !item || typeof item !== "object" ||
       typeof item.category_times_text !== "string" ||
       item.category_times_text.indexOf("人查看") !== -1
     );
@@ -38,7 +37,8 @@ if (!data || typeof data !== "object" || Array.isArray(data)) {
 } else if (/\/operation\/features(?:\?|$)/.test(url)) {
   if (Array.isArray(data.data)) {
     data.data = data.data.filter(item =>
-      !item || typeof item.url !== "string" ||
+      !item || typeof item !== "object" ||
+      typeof item.url !== "string" ||
       item.url.indexOf("cy://") === 0
     );
   }
