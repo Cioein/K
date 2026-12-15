@@ -30,13 +30,11 @@
     const removed = root.data.length - filtered.length;
     if (removed > 0) {
       root.data = filtered;
-      console.log(tag + " removed=" + removed);
       $done({ body: JSON.stringify(root) });
     } else {
       $done({});
     }
   } catch (e) {
-    console.log(tag + " fail-open");
     $done({});
   }
 })();
