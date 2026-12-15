@@ -19,14 +19,12 @@ if (typeof bodyText !== "string" || !bodyText || bodyText.length > 8 * 1024 * 10
       const removed = strategies.length - filtered.length;
       if (removed > 0) {
         preload.strategies = filtered;
-        console.log(`淘宝弹窗策略已移除：${removed}`);
         $done({ body: JSON.stringify(body) });
       } else {
         $done({});
       }
     }
   } catch (error) {
-    console.log("淘宝弹窗策略解析失败，原样放行");
     $done({});
   }
 }
