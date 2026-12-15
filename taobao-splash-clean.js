@@ -71,7 +71,6 @@ if (typeof bodyText !== "string" || !bodyText || bodyText.length > 8 * 1024 * 10
 
     $done(changed ? { body: JSON.stringify(body) } : {});
   } catch (error) {
-    console.log("淘宝开屏响应解析失败，原样放行");
     $done({});
   }
 }
