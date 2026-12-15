@@ -23,16 +23,17 @@
     ]);
 
     let changed = false;
-    const originalSectionCount = data.sections_v2.length;
-    data.sections_v2 = data.sections_v2.filter(section => {
-      if (!section || typeof section !== "object") return true;
+    if (data.sections_v2.some(isHiddenSection)) {
+      data.sections_v2 = data.sections_v2.filter(section => !isHiddenSection(section));
+      changed = true;
+    }
 
-      return ![section.title, section.up_title, section.name].some(value =>
+    function isHiddenSection(section) {
+      if (!section || typeof section !== "object") return false;
+      return [section.title, section.up_title, section.name].some(value =>
         typeof value === "string" && hiddenSections.has(value.trim())
       );
-    });
-
-    changed = data.sections_v2.length !== originalSectionCount;
+    }
     const stack = [data.sections_v2];
     while (stack.length) {
       const current = stack.pop();
