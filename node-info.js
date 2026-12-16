@@ -1,147 +1,127 @@
 /*
- * Quantumult X Node Inspector
- * Trigger: event-interaction
- * Queries local public IP, selected proxy node endpoint, and proxy exit IP.
- * Does not change routing or proxy selection.
+ * Quantumult X Node Info
+ * event-interaction script
+ * Uses QX UI interaction result format (title + htmlMessage).
  */
 
 const API = "https://ipwho.is/";
-const TIMEOUT = 12000;
+const TIMEOUT = 10000;
 
-function fetchText(url, policy, headers) {
-  return $task.fetch({
+function request(url, policy) {
+  const req = {
     url: url,
     method: "GET",
-    headers: headers || {},
-    opts: { policy: policy || "direct", timeout: TIMEOUT }
-  }).then(function (r) {
-    if (!r || r.statusCode < 200 || r.statusCode >= 300) {
-      throw new Error("HTTP " + (r ? r.statusCode : "no response"));
+    opts: { policy: policy, timeout: TIMEOUT }
+  };
+  return $task.fetch(req).then(function (res) {
+    if (!res || res.statusCode < 200 || res.statusCode >= 300) {
+      throw new Error("HTTP " + (res ? res.statusCode : "no response"));
     }
-    return JSON.parse(r.body);
+    const data = JSON.parse(res.body);
+    if (!data || data.success === false || !data.ip) throw new Error("IP API returned no IP");
+    return data;
   });
 }
 
-function ipData(ip) {
-  return fetchText(API + encodeURIComponent(ip), "direct");
+function esc(s) {
+  return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-function countryFlag(code) {
-  if (!code || code.length !== 2) return "";
-  return String.fromCodePoint(
-    127397 + code.toUpperCase().charCodeAt(0),
-    127397 + code.toUpperCase().charCodeAt(1)
-  );
+function info(d) {
+  const conn = d.connection || {};
+  const sec = d.security || {};
+  const place = [d.country, d.region, d.city].filter(Boolean).join(" ");
+  const isp = conn.org || conn.isp || "未知";
+  const asn = conn.asn ? "AS" + conn.asn : "";
+  const attrs = [];
+  if (sec.hosting) attrs.push("机房 / Hosting");
+  if (sec.vpn) attrs.push("VPN");
+  if (sec.proxy) attrs.push("Proxy");
+  if (sec.tor) attrs.push("Tor");
+  return "<b>IP：</b>" + esc(d.ip) +
+    "<br><b>位置：</b>" + esc(place || "未知") +
+    "<br><b>运营商：</b>" + esc(isp) +
+    (asn ? " (" + esc(asn) + ")" : "") +
+    "<br><b>IP 属性：</b>" + esc(attrs.length ? attrs.join("、") : "未检测到明显标记");
 }
 
-function validIP(s) {
-  return /^(?:\d{1,3}\.){3}\d{1,3}$/.test(s || "");
-}
-
-function hostFromDescription(desc) {
-  if (!desc) return "";
-  var m = desc.match(/^[^=]+=([^:,\s]+)(?::\d+)?/);
-  return m ? m[1].replace(/^\[|\]$/g, "") : "";
-}
-
-function resolveHost(host) {
-  if (!host) return Promise.resolve("");
-  if (validIP(host)) return Promise.resolve(host);
-  return fetchText(
-    "https://dns.google/resolve?name=" + encodeURIComponent(host) + "&type=A",
-    "direct"
-  ).then(function (d) {
-    if (d && d.Answer) {
-      for (var i = 0; i < d.Answer.length; i++) {
-        if (d.Answer[i].type === 1 && validIP(d.Answer[i].data)) {
-          return d.Answer[i].data;
-        }
-      }
-    }
-    return host;
-  }).catch(function () { return host; });
-}
-
-function getNode() {
+function selectedNode() {
   return $configuration.sendMessage({ action: "get_policy_state" }).then(function (r) {
-    var states = (r && r.ret) || {};
-    var chain = states.proxy;
+    const states = (r && r.ret) || {};
+    let chain = states.proxy;
     if (!chain || !chain.length) {
-      var keys = Object.keys(states);
-      for (var i = 0; i < keys.length; i++) {
-        var candidate = states[keys[i]];
-        if (candidate && candidate.length) {
-          var leaf = candidate[candidate.length - 1];
-          if (leaf && leaf !== "direct" && leaf !== "DIRECT" && leaf !== "reject" && leaf !== "REJECT") {
-            chain = candidate;
+      const names = Object.keys(states);
+      for (let i = 0; i < names.length; i++) {
+        const v = states[names[i]];
+        if (v && v.length) {
+          const leaf = v[v.length - 1];
+          if (leaf && !/^(direct|reject)$/i.test(leaf)) {
+            chain = v;
             break;
           }
         }
       }
     }
-    if (!chain || !chain.length) throw new Error("无法读取当前代理策略");
-    var tag = chain[chain.length - 1];
-    if (!tag || /^(direct|reject)$/i.test(tag)) throw new Error("当前代理策略没有选中代理节点");
-    return $configuration.sendMessage({
-      action: "get_server_description",
-      content: tag
-    }).then(function (d) {
-      var desc = d && d.ret && d.ret[tag] ? d.ret[tag] : "";
-      return { tag: tag, desc: desc, host: hostFromDescription(desc) };
-    });
+    if (!chain || !chain.length) return null;
+    const tag = chain[chain.length - 1];
+    if (!tag || /^(direct|reject)$/i.test(tag)) return null;
+    return $configuration.sendMessage({ action: "get_server_description", content: tag })
+      .then(function (d) {
+        const desc = d && d.ret && d.ret[tag] ? d.ret[tag] : "";
+        const m = desc.match(/^[^=]+=([^:,\s]+)(?::\d+)?/);
+        return { tag: tag, host: m ? m[1].replace(/^\[|\]$/g, "") : "" };
+      }).catch(function () { return { tag: tag, host: "" }; });
+  }).catch(function () { return null; });
+}
+
+function lookupHost(host) {
+  if (!host) return Promise.resolve(null);
+  if (/^(?:\d{1,3}\.){3}\d{1,3}$/.test(host)) return request(API + host, "direct");
+  return $task.fetch({
+    url: "https://dns.google/resolve?name=" + encodeURIComponent(host) + "&type=A",
+    method: "GET",
+    opts: { policy: "direct", timeout: TIMEOUT }
+  }).then(function (r) {
+    const j = JSON.parse(r.body);
+    const a = (j.Answer || []).filter(function (x) { return x.type === 1; })[0];
+    return a ? request(API + a.data, "direct") : null;
+  }).catch(function () { return null; });
+}
+
+function finish(title, html) {
+  $done({ title: title, htmlMessage: html });
+}
+
+Promise.all([
+  request(API, "direct").catch(function (e) { return { error: String(e) }; }),
+  selectedNode()
+]).then(function (v) {
+  const local = v[0];
+  const node = v[1];
+  const nodePolicy = ($environment && $environment.params) ? $environment.params : "";
+  if (!nodePolicy) {
+    const html = "<h3>节点信息查询</h3><p>无法读取当前交互节点的策略名称。</p>" +
+      "<p>请在 QX 首页长按已选中的节点，再选择本脚本。</p>" +
+      "<hr><b>本地 IP</b><br>" + (local && local.ip ? info(local) : esc(local.error || "查询失败"));
+    finish("节点信息查询", html);
+    return;
+  }
+  Promise.all([
+    request(API, nodePolicy).catch(function (e) { return { error: String(e) }; }),
+    node && node.host ? lookupHost(node.host) : Promise.resolve(null)
+  ]).then(function (results) {
+    const exit = results[0];
+    const entry = results[1];
+    let html = "<h3>🌐 节点信息查询</h3>";
+    html += "<p><b>当前策略 / 节点：</b>" + esc(nodePolicy) + "</p><hr>";
+    html += "<p><b>🟦 本地 IP（直连）</b><br>" + (local && local.ip ? info(local) : esc(local.error || "查询失败")) + "</p><hr>";
+    html += "<p><b>🟦 入口 IP（节点服务器解析）</b><br>" +
+      (entry && entry.ip ? info(entry) : (node && node.host ? "无法查询入口 IP：" + esc(node.host) : "当前交互未能识别节点服务器地址")) + "</p><hr>";
+    html += "<p><b>🟦 落地 IP（经当前节点）</b><br>" +
+      (exit && exit.ip ? info(exit) : esc(exit.error || "查询失败，请检查当前节点连通性")) + "</p>";
+    html += "<hr><small>IP 风险/机房标记取决于查询数据库；入口地址是节点域名的 DNS 解析结果，不一定等于真实物理入口。</small>";
+    finish("节点信息查询", html);
   });
-}
-
-function fmt(data) {
-  if (!data || data.success === false || !data.ip) return "查询失败";
-  var flag = countryFlag(data.country_code);
-  var place = [data.region, data.city].filter(Boolean).join(" ");
-  var asn = data.connection && data.connection.asn ? "AS" + data.connection.asn : "";
-  var isp = data.connection && (data.connection.org || data.connection.isp) || "未知";
-  var lines = [];
-  lines.push("IP: " + data.ip);
-  lines.push("位置: " + flag + " " + [data.country, place].filter(Boolean).join(" "));
-  lines.push("运营商: " + isp + (asn ? " (" + asn + ")" : ""));
-  var sec = data.security || {};
-  var attrs = [];
-  if (sec.hosting) attrs.push("机房/Hosting");
-  if (sec.vpn) attrs.push("VPN");
-  if (sec.proxy) attrs.push("Proxy");
-  if (sec.tor) attrs.push("Tor");
-  lines.push("IP属性: " + (attrs.length ? attrs.join(" / ") : "未检测到明显标记"));
-  return lines.join("\n");
-}
-
-function run() {
-  var localP = fetchText(API, "direct").catch(function (e) { return { error: String(e) }; });
-
-  getNode().then(function (node) {
-    var exitP = fetchText(API, node.tag).catch(function (e) { return { error: String(e) }; });
-    var entryP = resolveHost(node.host).then(function (ip) {
-      if (!ip) return { error: "节点配置未能识别入口地址" };
-      return ipData(ip).catch(function (e) { return { error: String(e), ip: ip }; });
-    });
-
-    return Promise.all([localP, entryP, exitP]).then(function (items) {
-      var local = items[0], entry = items[1], exit = items[2];
-      var title = (exit && exit.country ? countryFlag(exit.country_code) + " " + exit.country : "节点信息");
-      var body = "当前节点: " + node.tag + "\n\n";
-      body += "【本地 IP】\n" + (local && local.ip ? fmt(local) : "查询失败") + "\n\n";
-      body += "【入口 IP】\n" + (entry && entry.ip && entry.success !== false ? fmt(entry) : (entry && entry.ip ? "IP: " + entry.ip + "\n归属地查询失败" : "无法识别入口地址")) + "\n\n";
-      body += "【落地 IP】\n" + (exit && exit.ip ? fmt(exit) : "查询失败（请确认节点可用）") + "\n\n";
-      body += "【风险提示】\n此脚本只显示 IP 类型标记，不提供虚构的数值风险评分。";
-      $notify(title, "Quantumult X 节点查询", body);
-      $done();
-    });
-  }).catch(function (e) {
-    Promise.resolve(localP).then(function (local) {
-      var body = "【本地 IP】\n" + (local && local.ip ? fmt(local) : "查询失败");
-      body += "\n\n节点信息获取失败: " + String(e);
-      body += "\n请确认 QX 隧道正在运行，且当前已选择代理节点。";
-      $notify("节点信息查询", "Quantumult X", body);
-      $done();
-    });
-  });
-}
-
-run();
+}).catch(function (e) {
+  finish("节点信息查询", "<h3>查询失败</h3><p>" + esc(String(e)) + "</p>");
+});
