@@ -25,7 +25,7 @@
         item.resourceType, item.bizType, item.showType
       ].filter(Boolean).join(" ");
       return !/(广告|推广|商业推广|开屏广告)/i.test(text) &&
-        item.isAd !== true && item.ad === false;
+        item.isAd !== true && item.ad !== true;
     });
   };
 
