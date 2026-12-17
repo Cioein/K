@@ -12,20 +12,37 @@
 
   let changed = false;
   const has = (value, key) => value && Object.prototype.hasOwnProperty.call(value, key);
+
   const setEmpty = (value, key) => {
-    if (value && value[key] && (!Array.isArray(value[key]) || value[key].length > 0)) {
+    if (!value || !has(value, key)) return;
+    const current = value[key];
+    if (Array.isArray(current) && current.length) {
       value[key] = [];
       changed = true;
     }
   };
+
   const filterCardList = (collection, allow) => {
-    if (Array.isArray(collection)) return collection.filter(allow);
+    if (Array.isArray(collection)) {
+      const filtered = collection.filter(allow);
+      if (filtered.length !== collection.length) {
+        changed = true;
+        return filtered;
+      }
+      return collection;
+    }
     if (!collection || typeof collection !== "object") return collection;
     const filtered = {};
     for (const key of Object.keys(collection)) {
       if (allow(collection[key])) filtered[key] = collection[key];
     }
-    return filtered;
+    const oldKeys = Object.keys(collection);
+    const newKeys = Object.keys(filtered);
+    if (oldKeys.length !== newKeys.length || oldKeys.some(key => !has(filtered, key))) {
+      changed = true;
+      return filtered;
+    }
+    return collection;
   };
 
   try {
@@ -64,13 +81,9 @@
           changed = true;
         }
         if (data.cardList && typeof data.cardList === "object") {
-          const filtered = filterCardList(data.cardList, item =>
+          data.cardList = filterCardList(data.cardList, item =>
             item && (item.dataType === "MyOrderCard" || item.dataType === "GdRecommendCard")
           );
-          if (Object.keys(filtered).length !== Object.keys(data.cardList).length) {
-            data.cardList = filtered;
-            changed = true;
-          }
         }
       }
     } else if (url.includes("/ws/shield/search/new_hotword")) {
@@ -90,17 +103,15 @@
     } else if (url.includes("/ws/shield/frogserver/aocs")) {
       const data = obj.data;
       if (data && typeof data === "object") {
-        const keywords = [
+        const blockedKeys = new Set([
           "gd_notch_logo",
           "home_business_position_config",
           "his_input_tip",
           "operation_layer",
-          "aiNative",
-          "ai_",
-          "_ai"
-        ];
+          "aiNative"
+        ]);
         for (const key of Object.keys(data)) {
-          if (keywords.some(keyword => key.includes(keyword))) {
+          if (blockedKeys.has(key)) {
             data[key] = { status: 1, version: "", value: "" };
             changed = true;
           }
