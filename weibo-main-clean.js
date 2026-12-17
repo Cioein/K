@@ -144,9 +144,17 @@ if (typeof body !== "string" || !body || body.length > 8 * 1024 * 1024) {
 		try {
 			log("匹配方法：" + method);
 			const data = JSON.parse(body);
-			handlerMap[method](data);
-			const cleaned = JSON.stringify(data);
-			$.done(cleaned !== body ? {body: cleaned} : {});
+			if (!data || typeof data !== "object" || Array.isArray(data)) {
+				$.done({});
+			} else {
+				handlerMap[method](data);
+				const cleaned = JSON.stringify(data);
+				if (typeof cleaned === "string" && cleaned.length <= 8 * 1024 * 1024) {
+					$.done(cleaned !== body ? {body: cleaned} : {});
+				} else {
+					$.done({});
+				}
+			}
 		} catch (error) {
 			$.done({});
 		}
