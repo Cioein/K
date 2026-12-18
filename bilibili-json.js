@@ -95,10 +95,7 @@
     const type = item.card_type;
     const goto = item.card_goto;
 
-    if (type === "banner_v8" && goto === "banner") {
-      return Array.isArray(item.banner_item) &&
-        item.banner_item.some(entry => entry && entry.type === "ad");
-    }
+    if (type === "banner_v8" && goto === "banner") return true;
 
     if (type === "cm") return true;
 
