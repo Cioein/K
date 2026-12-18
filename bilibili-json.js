@@ -40,15 +40,10 @@
       }
 
       if (Array.isArray(data.bottom) && data.bottom.some(item =>
-        item && (item.name === "发布" || item.name === "关注" ||
-          item.name === "会员购" || item.tab_id === "会员购Bottom")
+        !item || !["首页", "我的"].includes(item.name)
       )) {
         data.bottom = data.bottom.filter(item =>
-          !item ||
-          (item.name !== "发布" &&
-           item.name !== "关注" &&
-           item.name !== "会员购" &&
-           item.tab_id !== "会员购Bottom")
+          item && ["首页", "我的"].includes(item.name)
         );
         changed = true;
         changed = fixPos(data.bottom) || changed;
