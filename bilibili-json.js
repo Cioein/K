@@ -39,14 +39,29 @@
         changed = fixPos(data.top) || changed;
       }
 
-      if (Array.isArray(data.bottom) && data.bottom.some(item =>
-        !item || !["首页", "我的"].includes(item.name)
-      )) {
-        data.bottom = data.bottom.filter(item =>
-          item && ["首页", "我的"].includes(item.name)
+      if (Array.isArray(data.bottom)) {
+        const isHome = item => item && typeof item === "object" && (
+          item.name === "首页" ||
+          item.tab_id === "home" ||
+          item.uri === "bilibili://main/home/"
         );
-        changed = true;
-        changed = fixPos(data.bottom) || changed;
+        const isMine = item => item && typeof item === "object" && (
+          item.name === "我的" ||
+          item.tab_id === "我的Bottom" ||
+          item.uri === "bilibili://user_center/"
+        );
+
+        const hasHome = data.bottom.some(isHome);
+        const hasMine = data.bottom.some(isMine);
+
+        if (hasHome && hasMine) {
+          const filteredBottom = data.bottom.filter(item => isHome(item) || isMine(item));
+          if (filteredBottom.length !== data.bottom.length) {
+            data.bottom = filteredBottom;
+            changed = true;
+          }
+          changed = fixPos(data.bottom) || changed;
+        }
       }
     } else if (url.includes("/x/v2/search/square")) {
       if (Array.isArray(data) && data.some(module =>
