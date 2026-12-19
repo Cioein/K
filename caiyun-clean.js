@@ -5,48 +5,18 @@ function done(body) {
   $done({ body: JSON.stringify(body) });
 }
 
-function parseBody() {
-  if (!raw || raw.length > 5 * 1024 * 1024) return null;
+if (/\/activity(?:\?|$)/.test(url) && raw && raw.length <= 5 * 1024 * 1024) {
   try {
-    return JSON.parse(raw);
+    const data = JSON.parse(raw);
+    if (data && typeof data === "object" && !Array.isArray(data)) {
+      done({ status: data.status || "ok", activities: [] });
+    } else {
+      $done({});
+    }
   } catch (_) {
-    return null;
+    $done({});
   }
-}
-
-const data = parseBody();
-if (!data || typeof data !== "object" || Array.isArray(data)) {
-  $done({});
-} else if (/\/activity(?:\?|$)/.test(url)) {
-  done({ status: data.status || "ok", activities: [] });
-} else if (/\/operation\/homefeatures(?:\?|$)/.test(url)) {
-  if (Array.isArray(data.data)) data.data = [];
-  done(data);
-} else if (/\/operation\/feeds(?:\?|$)/.test(url)) {
-  if (Array.isArray(data.data)) {
-    data.data = data.data.filter(item =>
-      !item || typeof item !== "object" ||
-      typeof item.category_times_text !== "string" ||
-      item.category_times_text.indexOf("人查看") !== -1
-    );
-  }
-  done(data);
-} else if (/\/operation\/banners(?:\?|$)/.test(url)) {
-  if (Array.isArray(data.data)) data.data = [];
-  done(data);
-} else if (/\/operation\/features(?:\?|$)/.test(url)) {
-  if (Array.isArray(data.data)) data.data = [];
-  done(data);
-} else if (/\/campaigns(?:\?|$)/.test(url)) {
-  if (Array.isArray(data.campaigns)) data.campaigns = [];
-  done(data);
-} else if (/\/notification\/message_center(?:\?|$)/.test(url)) {
-  if (Array.isArray(data.messages)) data.messages = [];
-  done(data);
-} else if (/\/config\/cypage(?:\/|\?|$)/.test(url)) {
-  if (Array.isArray(data.popups)) data.popups = [];
-  if (Array.isArray(data.actions)) data.actions = [];
-  done(data);
 } else {
+  // Keep weather and operation responses unchanged to avoid interfering with refresh.
   $done({});
 }
