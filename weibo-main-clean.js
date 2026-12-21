@@ -19,7 +19,7 @@ let mainConfig = {
 	removeRecommendItem: true,
 	removeRewardItem: false,
 
-	removeLiveMedia: false,
+	removeLiveMedia: true,
 	removeNextVideo: false,
 
 	removePinedTrending: true,
