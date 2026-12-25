@@ -67,10 +67,12 @@
   }
 
   function getSource() {
-    var params = paramsFromUrl($request && $request.url);
+    var params = paramsFromUrl($request && ($request.url || $request.path));
     var lang = String(params.lang || "").trim().toLowerCase().replace(/_/g, "-");
     var base = lang.split("-")[0];
-    if (String(params.tlang || "").toLowerCase() === "zh-cn") return "";
+    // Do not trust YouTube's tlang parameter: it may request a translated track
+    // even when YouTube cannot provide it. Always translate the returned source
+    // captions ourselves unless the actual source track is Chinese.
     if (/^(zh|cmn|yue)$/.test(base)) return "";
     if (/^(und|unknown|mul)$/.test(base) || !lang) return "auto";
     return base;
@@ -242,7 +244,7 @@
     if (!original || original.length > MAX_BODY) { console.log("[YT-Caption] stop: empty or oversized body length=" + original.length); finish(original); return; }
     var source = getSource();
     detectedSource = source;
-    if (!source) { console.log("[YT-Caption] skip translation: source language is already Chinese or tlang is Chinese"); finish(original); return; }
+    if (!source) { console.log("[YT-Caption] skip translation: actual source track is Chinese"); finish(original); return; }
 
     // Keep the original caption body as a guaranteed fallback.
     watchdog = setTimeout(function () { console.log("[YT-Caption] translation timeout; keep original captions"); finish(original); }, 18000);
