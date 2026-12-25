@@ -23,15 +23,31 @@
       .replace(/>/g, "&gt;").replace(/\r?\n/g, "&#x000A;");
   }
 
-  function metaForSession() {
+  function metaForRequest() {
     try {
+      var rawUrl = $request && $request.url ? String($request.url) : "";
+      if (rawUrl) {
+        var query = rawUrl.split("#")[0].split("?")[1] || "";
+        var params = {};
+        query.split("&").forEach(function (part) {
+          if (!part) return;
+          var pair = part.split("=");
+          var key = decodeURIComponent(pair.shift().replace(/\+/g, " "));
+          var value = decodeURIComponent(pair.join("=").replace(/\+/g, " "));
+          params[key] = value;
+        });
+        var lang = String(params.lang || "").trim();
+        var source = lang.toLowerCase().replace(/_/g, "-").split("-")[0];
+        if (lang && !/^(zh|cmn|yue|und|unknown|mul)$/.test(source)) {
+          return { sourceLang: source };
+        }
+      }
       var session = ($response && $response.sessionIndex !== undefined) ?
         $response.sessionIndex : ($request && $request.sessionIndex);
       if (session === undefined || session === null || String(session) === "") return null;
-      var key = "yt_caption_v2_" + String(session);
-      var raw = $prefs.valueForKey(key);
-      if (!raw) return null;
-      var meta = JSON.parse(raw);
+      var stored = $prefs.valueForKey("yt_caption_v2_" + String(session));
+      if (!stored) return null;
+      var meta = JSON.parse(stored);
       if (!meta || !meta.expiresAt || Date.now() > meta.expiresAt) return null;
       return meta;
     } catch (_) { return null; }
@@ -241,7 +257,7 @@
 
   try {
     if (!$response || typeof $response.body !== "string") { finish(); return; }
-    var meta = metaForSession();
+    var meta = metaForRequest();
     var original = $response.body;
     if (!meta || !original || original.length > MAX_BODY) {
       finish();
