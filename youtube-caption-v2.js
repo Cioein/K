@@ -11,7 +11,7 @@
     catch (_) { return String(value); }
   }
 
-  function getParam(parts, name) {
+  function readParam(parts, name) {
     for (var i = 0; i < parts.length; i++) {
       var pair = parts[i].split("=");
       if (decode(pair[0]).toLowerCase() === name) {
@@ -22,47 +22,57 @@
   }
 
   try {
-    if (method !== "GET" || path.indexOf("/api/timedtext") < 0) {
-      $done({});
-      return;
-    }
-
     var q = path.indexOf("?");
-    if (q < 0) {
+    if (method !== "GET" || path.indexOf("/api/timedtext") < 0 || q < 0) {
       $done({});
       return;
     }
 
     var base = path.slice(0, q);
-    var query = path.slice(q + 1);
-    var parts = query ? query.split("&") : [];
-    var source = getParam(parts, "lang");
+    var parts = path.slice(q + 1).split("&");
 
+    // Do not modify caption-track discovery/list requests.
+    var source = readParam(parts, "lang");
+    var type = readParam(parts, "type").toLowerCase();
+    if (!source || type === "list" || type === "track") {
+      $done({});
+      return;
+    }
+
+    // Original Chinese captions should remain untouched.
     if (/^zh(?:[-_]|$)/i.test(source)) {
       $done({});
       return;
     }
 
     var output = [];
-    var inserted = false;
+    var hasTarget = false;
 
     for (var i = 0; i < parts.length; i++) {
-      var key = decode(parts[i].split("=")[0]).toLowerCase();
+      var pair = parts[i].split("=");
+      var key = decode(pair[0]).toLowerCase();
+
       if (key === "tlang") {
-        if (!inserted) {
-          output.push("tlang=" + TARGET);
-          inserted = true;
+        if (!hasTarget) {
+          var currentTarget = decode(pair.slice(1).join("="));
+          if (currentTarget.toLowerCase() === TARGET.toLowerCase()) {
+            output.push(parts[i]);
+            hasTarget = true;
+          } else {
+            output.push("tlang=" + TARGET);
+            hasTarget = true;
+          }
         }
       } else {
         output.push(parts[i]);
       }
     }
 
-    if (!inserted) output.push("tlang=" + TARGET);
+    if (!hasTarget) output.push("tlang=" + TARGET);
 
     var modifiedPath = base + "?" + output.join("&");
     if (modifiedPath !== path) {
-      console.log("[YT-Caption] requested translated track: " + TARGET);
+      console.log("[YT-Caption] translation target set: " + TARGET);
       $done({ path: modifiedPath });
     } else {
       $done({});
