@@ -154,19 +154,8 @@
     var results = new Array(cues.length);
     var jobs = [];
     var seen = Object.create(null);
-    cues.forEach(function (cue, i) {
-      var text = String(cue.text || "").trim();
-      if (!text || isChinese(text)) return;
-      var key = "$" + text;
-      if (Object.prototype.hasOwnProperty.call(seen, key)) {
-        results[i] = { same: seen[key] };
-        return;
-      }
-      seen[key] = i;
-      jobs.push({ index: i, text: text });
-    });
-
     var duplicates = Object.create(null);
+
     cues.forEach(function (cue, i) {
       var text = String(cue.text || "").trim();
       if (!text || isChinese(text)) return;
@@ -176,12 +165,8 @@
         duplicates[seen[key]].push(i);
       } else {
         seen[key] = i;
+        jobs.push({ index: i, text: text });
       }
-    });
-    cues.forEach(function (cue, i) {
-      var text = String(cue.text || "").trim();
-      if (!text || isChinese(text)) return;
-      if (seen["$" + text] === i) jobs.push({ index: i, text: text });
     });
 
     var cursor = 0;
@@ -191,13 +176,17 @@
       return translate(job.text).then(function (translated) {
         if (translated) {
           results[job.index] = translated;
-          (duplicates[job.index] || []).forEach(function (i) { results[i] = translated; });
+          (duplicates[job.index] || []).forEach(function (i) {
+            results[i] = translated;
+          });
         }
         if (typeof onProgress === "function") onProgress(results.slice());
       }).then(worker);
     }
     var pool = [];
-    for (var n = 0; n < Math.min(CONCURRENCY, jobs.length); n++) pool.push(worker());
+    for (var n = 0; n < Math.min(CONCURRENCY, jobs.length); n++) {
+      pool.push(worker());
+    }
     return Promise.all(pool).then(function () { return results; });
   }
 
