@@ -36,11 +36,12 @@
   "use strict";
 
   var MAX_BODY = 2 * 1024 * 1024;
-  var MAX_CUES = 100;
+  var MAX_CUES = 180;
   var TARGET = "zh-CN";
   var CACHE_TTL = 7 * 24 * 60 * 60 * 1000;
   var finished = false;
   var watchdog = null;
+  var detectedSource = "";
   var original = ($response && typeof $response.body === "string") ? $response.body : "";
 
   function finish(body) {
@@ -142,7 +143,7 @@
     return $task.fetch({
       url: url,
       method: "GET",
-      timeout: 5000,
+      timeout: 6500,
       headers: { "Accept": "application/json" }
     }).then(function (response) {
       if (!response || response.statusCode !== 200 || !response.body) return "";
@@ -184,7 +185,7 @@
     }
 
     var workers = [];
-    var count = Math.min(12, jobs.length);
+    var count = Math.min(16, jobs.length);
     for (var w = 0; w < count; w++) workers.push(worker());
     return Promise.all(workers).then(function () {
       for (var k = 0; k < output.length; k++) {
@@ -239,14 +240,16 @@
   try {
     if (!original || original.length > MAX_BODY) { finish(original); return; }
     var source = getSource();
-    if (!source) { finish(original); return; }
+    detectedSource = source;
+    if (!source) { console.log("[YT-Caption] skip translation: source language is already Chinese or tlang is Chinese"); finish(original); return; }
 
     // Keep the original caption body as a guaranteed fallback.
-    watchdog = setTimeout(function () { finish(original); }, 11000);
+    watchdog = setTimeout(function () { console.log("[YT-Caption] translation timeout; keep original captions"); finish(original); }, 18000);
 
     var json = parseJson3(original);
     if (json) {
-      if (!json.events.length) { finish(original); return; }
+      if (!json.events.length) { console.log("[YT-Caption] JSON3 has no text cues"); finish(original); return; }
+      console.log("[YT-Caption] JSON3 cues=" + json.events.length + " source=" + source);
       translateCues(json.events.map(function (item) { return { text: item.text }; }), source)
         .then(function (translations) {
           if (finished) return;
@@ -256,13 +259,15 @@
             item.event.segs = [{ utf8: translations[index] }];
             changed = true;
           });
+          console.log("[YT-Caption] JSON3 translated=" + translations.filter(Boolean).length + "/" + translations.length);
           finish(changed ? JSON.stringify(json.data) : original);
         }).catch(function () { finish(original); });
       return;
     }
 
     var cues = parseXml(original);
-    if (!cues.length) { finish(original); return; }
+    if (!cues.length) { console.log("[YT-Caption] no supported XML cues; body format not recognized"); finish(original); return; }
+    console.log("[YT-Caption] XML cues=" + cues.length + " source=" + source);
     translateCues(cues, source).then(function (translations) {
       if (finished) return;
       var result = "";
@@ -284,6 +289,7 @@
         cursor = cue.end;
       }
       result += original.slice(cursor);
+      console.log("[YT-Caption] XML translated=" + translations.filter(Boolean).length + "/" + translations.length);
       finish(changed ? result : original);
     }).catch(function () { finish(original); });
   } catch (_) {
