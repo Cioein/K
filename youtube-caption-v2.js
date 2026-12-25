@@ -4,12 +4,12 @@
   // YouTube caption response translator: preserve original captions on any failure.
   var TARGET = "zh-CN";
   var MAX_BODY = 4 * 1024 * 1024;
-  var MAX_CUES = 500;
+  var MAX_CUES = 800;
   var MAX_TEXT = 900;
-  var CONCURRENCY = 4;
+  var CONCURRENCY = 8;
   var RETRIES = 2;
   var REQUEST_TIMEOUT = 7000;
-  var TOTAL_TIMEOUT = 24000;
+  var TOTAL_TIMEOUT = 30000;
   var CACHE_TTL = 14 * 24 * 60 * 60 * 1000;
   var CACHE_PREFIX = "yt_caption_v5_";
   var original = ($response && typeof $response.body === "string") ? $response.body : "";
