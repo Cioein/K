@@ -1,257 +1,302 @@
 (function () {
   "use strict";
 
-  var MAX_BODY = 2 * 1024 * 1024;
-  var MAX_CUES = 100;
   var TARGET = "zh-CN";
+  var MAX_BODY = 3 * 1024 * 1024;
+  var MAX_CUES = 300;
+  var MAX_TEXT = 450;
+  var CONCURRENCY = 5;
+  var REQUEST_TIMEOUT = 6500;
+  var TOTAL_TIMEOUT = 19000;
   var CACHE_TTL = 7 * 24 * 60 * 60 * 1000;
   var finished = false;
-  var watchdog = null;
+  var timer = null;
   var original = ($response && typeof $response.body === "string") ? $response.body : "";
 
   function finish(body) {
     if (finished) return;
     finished = true;
-    if (watchdog !== null) clearTimeout(watchdog);
+    if (timer !== null) clearTimeout(timer);
     $done({ body: typeof body === "string" ? body : original });
   }
 
   function paramsFromUrl(url) {
-    var result = {};
+    var out = {};
     var query = String(url || "").split("#")[0].split("?")[1] || "";
     query.split("&").forEach(function (part) {
       if (!part) return;
-      var pair = part.split("=");
+      var pos = part.indexOf("=");
+      var key = pos < 0 ? part : part.slice(0, pos);
+      var value = pos < 0 ? "" : part.slice(pos + 1);
       try {
-        result[decodeURIComponent(pair.shift().replace(/\+/g, " "))] =
-          decodeURIComponent(pair.join("=").replace(/\+/g, " "));
+        key = decodeURIComponent(key.replace(/\+/g, " "));
+        value = decodeURIComponent(value.replace(/\+/g, " "));
+        out[key] = value;
       } catch (_) {}
     });
-    return result;
+    return out;
   }
 
-  function getSource() {
-    var params = paramsFromUrl($request && $request.url);
-    var lang = String(params.lang || "").trim().toLowerCase().replace(/_/g, "-");
-    var base = lang.split("-")[0];
-    if (String(params.tlang || "").toLowerCase() === "zh-cn") return "";
-    if (/^(zh|cmn|yue)$/.test(base)) return "";
-    if (/^(und|unknown|mul)$/.test(base) || !lang) return "auto";
-    return base;
+  function sourceLanguage() {
+    var p = paramsFromUrl($request && $request.url);
+    var lang = String(p.lang || "").toLowerCase().replace(/_/g, "-");
+    var target = String(p.tlang || "").toLowerCase().replace(/_/g, "-");
+    if (/^zh(?:-|$)/.test(target) || /^zh(?:-|$)/.test(lang)) return "";
+    if (!lang || /^(auto|und|unknown|mul)$/.test(lang)) return "auto";
+    return lang.split("-")[0];
   }
 
-  function decodeXml(value) {
-    return String(value || "")
-      .replace(/&#x([0-9a-f]+);/gi, function (_, n) {
+  function decodeXml(s) {
+    return String(s || "")
+      .replace(/&#x([0-9a-f]+);/gi, function (m, n) {
         var cp = parseInt(n, 16);
-        return cp <= 1114111 ? String.fromCodePoint(cp) : _;
+        try { return cp <= 1114111 ? String.fromCodePoint(cp) : m; } catch (_) { return m; }
       })
-      .replace(/&#(\d+);/g, function (_, n) {
+      .replace(/&#(\d+);/g, function (m, n) {
         var cp = parseInt(n, 10);
-        return cp <= 1114111 ? String.fromCodePoint(cp) : _;
+        try { return cp <= 1114111 ? String.fromCodePoint(cp) : m; } catch (_) { return m; }
       })
       .replace(/&lt;/g, "<").replace(/&gt;/g, ">")
       .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
       .replace(/&#39;/g, "'").replace(/&amp;/g, "&");
   }
 
-  function encodeXml(value) {
-    return String(value || "").replace(/&/g, "&amp;")
+  function encodeXml(s) {
+    return String(s || "").replace(/&/g, "&amp;")
       .replace(/</g, "&lt;").replace(/>/g, "&gt;")
-      .replace(/\r?\n/g, "&#x000A;");
+      .replace(/"/g, "&quot;")
+      .replace(/\r\n|\r|\n/g, "&#10;");
   }
 
-  function hash(value) {
+  function hash(s) {
     var h = 2166136261;
-    for (var i = 0; i < value.length; i++) {
-      h ^= value.charCodeAt(i);
-      h = Math.imul(h, 16777619);
+    for (var i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = (h * 16777619) >>> 0;
     }
-    return (h >>> 0).toString(16);
+    return h.toString(16);
   }
 
-  function cacheKey(source, text) {
-    return "yt_caption_v2_cache_" + hash(source + "|" + TARGET + "|" + text);
+  function cacheKey(lang, text) {
+    return "yt_caption_v3_" + hash(lang + "|" + TARGET + "|" + text);
   }
 
-  function readCache(source, text) {
+  function cacheGet(lang, text) {
     try {
-      var raw = $prefs.valueForKey(cacheKey(source, text));
+      var raw = $prefs.valueForKey(cacheKey(lang, text));
       if (!raw) return "";
       var item = JSON.parse(raw);
-      if (item && item.expiresAt > Date.now() && typeof item.value === "string") return item.value;
+      if (item && item.until > Date.now() && typeof item.text === "string") return item.text;
     } catch (_) {}
     return "";
   }
 
-  function writeCache(source, text, value) {
-    if (!value) return;
+  function cacheSet(lang, text, translated) {
+    if (!translated || translated === text) return;
     try {
       $prefs.setValueForKey(JSON.stringify({
-        value: value,
-        expiresAt: Date.now() + CACHE_TTL
-      }), cacheKey(source, text));
+        text: translated,
+        until: Date.now() + CACHE_TTL
+      }), cacheKey(lang, text));
     } catch (_) {}
   }
 
   function parseGoogle(body) {
-    var data = JSON.parse(body);
-    if (!Array.isArray(data) || !Array.isArray(data[0])) return "";
-    return data[0].map(function (part) {
-      return part && typeof part[0] === "string" ? part[0] : "";
-    }).join("").trim();
+    try {
+      var data = JSON.parse(body);
+      if (!Array.isArray(data) || !Array.isArray(data[0])) return "";
+      var out = "";
+      data[0].forEach(function (part) {
+        if (part && typeof part[0] === "string") out += part[0];
+      });
+      return out.trim();
+    } catch (_) {
+      return "";
+    }
   }
 
-  function translateOne(text, source) {
+  function translate(text, lang) {
+    if (!text || text.length > MAX_TEXT) return Promise.resolve("");
     var url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" +
-      encodeURIComponent(source) + "&tl=" + TARGET + "&dt=t&q=" + encodeURIComponent(text);
+      encodeURIComponent(lang) + "&tl=" + TARGET + "&dt=t&q=" + encodeURIComponent(text);
     return $task.fetch({
       url: url,
       method: "GET",
-      timeout: 5000,
+      timeout: REQUEST_TIMEOUT,
       headers: { "Accept": "application/json" }
-    }).then(function (response) {
-      if (!response || response.statusCode !== 200 || !response.body) return "";
-      return parseGoogle(response.body);
-    }).catch(function () { return ""; });
+    }).then(function (r) {
+      if (!r || r.statusCode !== 200 || typeof r.body !== "string") return "";
+      return parseGoogle(r.body);
+    }).catch(function () {
+      return "";
+    });
   }
 
-  function translateCues(cues, source) {
-    var output = new Array(cues.length);
+  function translateAll(cues, lang) {
+    var results = new Array(cues.length);
     var jobs = [];
-    var seen = {};
+    var unique = {};
     for (var i = 0; i < cues.length; i++) {
-      var text = String(cues[i].text || "").trim();
-      if (!text) continue;
-      var cached = readCache(source, text);
+      var value = String(cues[i].text || "").trim();
+      if (!value) continue;
+      var cached = cacheGet(lang, value);
       if (cached) {
-        output[i] = cached;
-        continue;
-      }
-      var key = "$" + text;
-      if (seen[key] !== undefined) {
-        output[i] = { duplicateOf: seen[key] };
+        results[i] = cached;
+      } else if (Object.prototype.hasOwnProperty.call(unique, "$" + value)) {
+        results[i] = { same: unique["$" + value] };
       } else {
-        seen[key] = i;
-        jobs.push({ index: i, text: text });
+        unique["$" + value] = i;
+        jobs.push({ index: i, text: value });
       }
     }
 
     var cursor = 0;
     function worker() {
-      if (cursor >= jobs.length) return Promise.resolve();
+      if (cursor >= jobs.length || finished) return Promise.resolve();
       var job = jobs[cursor++];
-      return translateOne(job.text, source).then(function (translated) {
+      return translate(job.text, lang).then(function (translated) {
         if (translated) {
-          output[job.index] = translated;
-          writeCache(source, job.text, translated);
+          results[job.index] = translated;
+          cacheSet(lang, job.text, translated);
         }
       }).then(worker);
     }
 
-    var workers = [];
-    var count = Math.min(12, jobs.length);
-    for (var w = 0; w < count; w++) workers.push(worker());
-    return Promise.all(workers).then(function () {
-      for (var k = 0; k < output.length; k++) {
-        if (output[k] && typeof output[k] === "object" &&
-            output[k].duplicateOf !== undefined) {
-          output[k] = output[output[k].duplicateOf] || "";
+    var pool = [];
+    for (var n = 0; n < Math.min(CONCURRENCY, jobs.length); n++) pool.push(worker());
+    return Promise.all(pool).then(function () {
+      for (var j = 0; j < results.length; j++) {
+        if (results[j] && typeof results[j] === "object" && results[j].same !== undefined) {
+          results[j] = results[results[j].same] || "";
         }
       }
-      return output;
+      return results;
     });
   }
 
-  function parseXml(body) {
+  function xmlCues(body) {
     var cues = [];
-    var match;
-    var pRe = /<p\b([^>]*)>([\s\S]*?)<\/p>/gi;
-    while ((match = pRe.exec(body)) !== null && cues.length < MAX_CUES) {
-      var parts = [];
-      var sRe = /<s\b[^>]*>([\s\S]*?)<\/s>/gi;
-      var seg;
-      while ((seg = sRe.exec(match[2])) !== null) parts.push(decodeXml(seg[1]));
-      var value = (parts.length ? parts.join("") :
-        decodeXml(match[2].replace(/<[^>]*>/g, ""))).trim();
-      if (value) cues.push({ text: value, start: match.index, end: pRe.lastIndex, tag: "p", attrs: match[1] });
-    }
-    if (cues.length) return cues;
-
-    var tRe = /<text\b([^>]*)>([\s\S]*?)<\/text>/gi;
-    while ((match = tRe.exec(body)) !== null && cues.length < MAX_CUES) {
-      var text = decodeXml(match[2].replace(/<[^>]*>/g, "")).trim();
-      if (text) cues.push({ text: text, start: match.index, end: tRe.lastIndex, tag: "text", attrs: match[1] });
+    var re = /<(p|text)\b([^>]*)>([\s\S]*?)<\/\1>/gi;
+    var m;
+    while ((m = re.exec(body)) && cues.length < MAX_CUES) {
+      var inner = m[3];
+      var pieces = [];
+      if (m[1].toLowerCase() === "p") {
+        var sr = /<s\b[^>]*>([\s\S]*?)<\/s>/gi;
+        var sm;
+        while ((sm = sr.exec(inner))) pieces.push(decodeXml(sm[1].replace(/<[^>]*>/g, "")));
+      }
+      var plain = pieces.length ? pieces.join("") : decodeXml(inner.replace(/<[^>]*>/g, ""));
+      plain = plain.replace(/\s+/g, " ").trim();
+      if (plain) {
+        cues.push({
+          start: m.index,
+          end: re.lastIndex,
+          tag: m[1],
+          attrs: m[2],
+          inner: inner,
+          text: plain
+        });
+      }
     }
     return cues;
   }
 
-  function parseJson3(body) {
+  function json3Cues(body) {
     var data;
     try { data = JSON.parse(body); } catch (_) { return null; }
     if (!data || !Array.isArray(data.events)) return null;
-    var events = [];
-    for (var i = 0; i < data.events.length && events.length < MAX_CUES; i++) {
-      var event = data.events[i];
-      if (!event || !Array.isArray(event.segs)) continue;
+    var cues = [];
+    data.events.forEach(function (event, index) {
+      if (cues.length >= MAX_CUES || !event || !Array.isArray(event.segs)) return;
       var text = event.segs.map(function (seg) {
         return seg && typeof seg.utf8 === "string" ? seg.utf8 : "";
       }).join("").trim();
-      if (text) events.push({ event: event, text: text });
+      if (text) cues.push({ index: index, event: event, text: text });
+    });
+    return { data: data, cues: cues };
+  }
+
+  function replaceXml(body, cues, translations) {
+    var out = "";
+    var pos = 0;
+    var changed = false;
+    for (var i = 0; i < cues.length; i++) {
+      var cue = cues[i];
+      out += body.slice(pos, cue.start);
+      var translated = translations[i];
+      if (translated) {
+        var inner;
+        if (cue.tag.toLowerCase() === "p") {
+          var first = /<s\b([^>]*)>[\s\S]*?<\/s>/i.exec(cue.inner);
+          var attrs = first ? first[1] : ' ac="0"';
+          inner = "<s" + attrs + ">" + encodeXml(translated) + "</s>";
+        } else {
+          inner = encodeXml(translated);
+        }
+        out += "<" + cue.tag + cue.attrs + ">" + inner + "</" + cue.tag + ">";
+        changed = true;
+      } else {
+        out += body.slice(cue.start, cue.end);
+      }
+      pos = cue.end;
     }
-    return { data: data, events: events };
+    out += body.slice(pos);
+    return changed ? out : body;
   }
 
   try {
-    if (!original || original.length > MAX_BODY) { finish(original); return; }
-    var source = getSource();
-    if (!source) { finish(original); return; }
-
-    // Keep the original caption body as a guaranteed fallback.
-    watchdog = setTimeout(function () { finish(original); }, 11000);
-
-    var json = parseJson3(original);
-    if (json) {
-      if (!json.events.length) { finish(original); return; }
-      translateCues(json.events.map(function (item) { return { text: item.text }; }), source)
-        .then(function (translations) {
-          if (finished) return;
-          var changed = false;
-          json.events.forEach(function (item, index) {
-            if (!translations[index]) return;
-            item.event.segs = [{ utf8: translations[index] }];
-            changed = true;
-          });
-          finish(changed ? JSON.stringify(json.data) : original);
-        }).catch(function () { finish(original); });
+    if (!original || original.length > MAX_BODY) {
+      finish(original);
       return;
     }
 
-    var cues = parseXml(original);
-    if (!cues.length) { finish(original); return; }
-    translateCues(cues, source).then(function (translations) {
-      if (finished) return;
-      var result = "";
-      var cursor = 0;
-      var changed = false;
-      for (var i = 0; i < cues.length; i++) {
-        var cue = cues[i];
-        result += original.slice(cursor, cue.start);
-        if (translations[i]) {
-          result += "<" + cue.tag + cue.attrs + ">" +
-            (cue.tag === "p" ?
-              "<s ac=\"0\">" + encodeXml(translations[i]) + "</s>" :
-              encodeXml(translations[i])) +
-            "</" + cue.tag + ">";
-          changed = true;
-        } else {
-          result += original.slice(cue.start, cue.end);
-        }
-        cursor = cue.end;
+    var lang = sourceLanguage();
+    if (!lang) {
+      finish(original);
+      return;
+    }
+
+    timer = setTimeout(function () {
+      finish(original);
+    }, TOTAL_TIMEOUT);
+
+    var parsed = json3Cues(original);
+    if (parsed) {
+      if (!parsed.cues.length) {
+        finish(original);
+        return;
       }
-      result += original.slice(cursor);
-      finish(changed ? result : original);
-    }).catch(function () { finish(original); });
+      translateAll(parsed.cues, lang).then(function (translations) {
+        if (finished) return;
+        var changed = false;
+        parsed.cues.forEach(function (cue, i) {
+          if (!translations[i]) return;
+          var segs = cue.event.segs;
+          if (!segs.length) return;
+          // Keep segment metadata and event timing; place the translated line in the first segment.
+          var first = {};
+          Object.keys(segs[0]).forEach(function (key) { first[key] = segs[0][key]; });
+          first.utf8 = translations[i];
+          cue.event.segs = [first];
+          changed = true;
+        });
+        finish(changed ? JSON.stringify(parsed.data) : original);
+      }).catch(function () { finish(original); });
+      return;
+    }
+
+    var cues = xmlCues(original);
+    if (!cues.length) {
+      finish(original);
+      return;
+    }
+    translateAll(cues, lang).then(function (translations) {
+      if (finished) return;
+      finish(replaceXml(original, cues, translations));
+    }).catch(function () {
+      finish(original);
+    });
   } catch (_) {
     finish(original);
   }
