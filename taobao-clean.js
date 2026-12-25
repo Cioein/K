@@ -16,7 +16,7 @@ if(body.data&&typeof body.data==="object"&&!Array.isArray(body.data)&&Object.key
 }else if(/^https:\/\/poplayer\.template\.alibaba\.com\//i.test(url)){
 [body.res,body.mainRes].forEach(function(h){if(!h||typeof h!=="object"||Array.isArray(h))return;["images","videos"].forEach(function(k){if(Array.isArray(h[k])&&h[k].length){h[k]=[];changed=true}})});
 if(body.enable===true){body.enable=false;changed=true}
-}else{
+}else if(/mtop\.alibaba\.mobile\.elastic\.schedule/i.test(url)){
 var s=body.data&&body.data.abilityContent&&body.data.abilityContent.preload&&body.data.abilityContent.preload.strategies;
 if(Array.isArray(s)&&s.length){var f=s.filter(function(i){return !(i&&typeof i==="object"&&typeof i.type==="string"&&i.type.toLowerCase()==="pop")});if(f.length!==s.length){body.data.abilityContent.preload.strategies=f;changed=true}}
 }
