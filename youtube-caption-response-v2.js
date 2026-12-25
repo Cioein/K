@@ -5,7 +5,7 @@
   var TARGET = "zh-CN";
 
   function finish(body) {
-    if (typeof body === "string") $done(body);
+    if (typeof body === "string") $done({ body: body });
     else $done();
   }
 
