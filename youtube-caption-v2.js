@@ -70,9 +70,11 @@
 
   function isChinese(s) {
     var chars = String(s || "");
+    // Japanese kana and Korean Hangul must never be mistaken for Chinese.
+    if (/[\u3040-\u30ff\uac00-\ud7af]/.test(chars)) return false;
     var han = (chars.match(/[\u3400-\u9fff\uf900-\ufaff]/g) || []).length;
-    var letters = (chars.match(/[A-Za-z\u00c0-\u024f\u0400-\u04ff\u3040-\u30ff\uac00-\ud7af]/g) || []).length;
-    return han >= 2 && han >= letters * 0.35;
+    var otherLetters = (chars.match(/[A-Za-z\u00c0-\u024f\u0400-\u04ff]/g) || []).length;
+    return han >= 2 && han >= otherLetters * 0.35;
   }
 
   function cacheKey(text) {
