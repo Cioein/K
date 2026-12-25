@@ -1,7 +1,7 @@
 (function () {
   "use strict";
-  var MAX_BODY = 1024 * 1024;
-  var MAX_CUES = 300;
+  var MAX_BODY = 2 * 1024 * 1024;
+  var MAX_CUES = 500;
   var TARGET = "zh-CN";
 
   function finish(body) {
@@ -38,7 +38,8 @@
         });
         var lang = String(params.lang || "").trim();
         var source = lang.toLowerCase().replace(/_/g, "-").split("-")[0];
-        if (lang && !/^(zh|cmn|yue|und|unknown|mul)$/.test(source)) {
+        if (lang && /^(zh|cmn|yue)$/.test(source)) return null;
+        if (lang && !/^(und|unknown|mul)$/.test(source)) {
           return { sourceLang: source };
         }
       }
@@ -99,7 +100,7 @@
   function parseMarked(text) {
     var result = {}, re = /@@QX(\d{1,3})@@([\s\S]*?)(?=@@QX\d{1,3}@@|$)/g, match;
     while ((match = re.exec(text)) !== null) {
-      var value = String(match[2] || "").trim();
+      var value = String(match[2] || "").replace(/^\s+|\s+$/g, "");
       if (value) result[Number(match[1])] = value;
     }
     return result;
@@ -108,7 +109,7 @@
   function getOne(text, source) {
     var url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" +
       encodeURIComponent(source || "en") + "&tl=" + TARGET + "&dt=t&q=" + encodeURIComponent(text);
-    return $task.fetch({ url: url, method: "GET", headers: { "Accept": "application/json" } })
+    return $task.fetch({ url: url, method: "GET", timeout: 12000, headers: { "Accept": "application/json" } })
       .then(function (response) {
         if (!response || response.statusCode !== 200 || !response.body) return "";
         return parseGoogle(response.body);
@@ -195,7 +196,7 @@
       var url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" +
         encodeURIComponent(source || "en") + "&tl=" + TARGET + "&dt=t";
       return $task.fetch({
-        url: url, method: "POST",
+        url: url, method: "POST", timeout: 12000,
         headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "Accept": "application/json" },
         body: "q=" + encodeURIComponent(lines.join("\n"))
       }).then(function (response) {
