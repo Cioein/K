@@ -1,5 +1,6 @@
 (function () {
   "use strict";
+  try { console.log("[YT-Caption] entry response=" + (typeof $response !== "undefined" && !!$response) + " path=" + String(($request && ($request.url || $request.path)) || "").split("?")[0] + " bodyType=" + (typeof ($response && $response.body)) + " bodyLength=" + String(($response && $response.body) || "").length); } catch (_) {}
   if (typeof $response === "undefined" || !$response) {
     var requestPath = ($request && $request.path) ? String($request.path) : "";
     if (!/^\/api\/timedtext(?:\?|$)/i.test(requestPath)) {
@@ -238,7 +239,7 @@
   }
 
   try {
-    if (!original || original.length > MAX_BODY) { finish(original); return; }
+    if (!original || original.length > MAX_BODY) { console.log("[YT-Caption] stop: empty or oversized body length=" + original.length); finish(original); return; }
     var source = getSource();
     detectedSource = source;
     if (!source) { console.log("[YT-Caption] skip translation: source language is already Chinese or tlang is Chinese"); finish(original); return; }
@@ -292,11 +293,14 @@
       console.log("[YT-Caption] XML translated=" + translations.filter(Boolean).length + "/" + translations.length);
       finish(changed ? result : original);
     }).catch(function () { finish(original); });
-  } catch (_) {
+  } catch (error) {
+    console.log("[YT-Caption] exception: " + String(error));
     finish(original);
   }
 
     return;
+  } else {
+    console.log("[YT-Caption] response URL did not match timedtext: " + timedTextUrl.split("?")[0]);
   }
 // Build: 2026/7/19 16:16:39
 (()=>{var fi=Object.create;var Me=Object.defineProperty;var di=Object.getOwnPropertyDescriptor;var pi=Object.getOwnPropertyNames;var yi=Object.getPrototypeOf,hi=Object.prototype.hasOwnProperty;var mi=(l,e,t)=>e in l?Me(l,e,{enumerable:!0,configurable:!0,writable:!0,value:t}):l[e]=t;var gi=(l,e)=>()=>(e||l((e={exports:{}}).exports,e),e.exports);var bi=(l,e,t,n)=>{if(e&&typeof e=="object"||typeof e=="function")for(let i of pi(e))!hi.call(l,i)&&i!==t&&Me(l,i,{get:()=>e[i],enumerable:!(n=di(e,i))||n.enumerable});return l};var g=(l,e,t)=>(t=l!=null?fi(yi(l)):{},bi(e||!l||!l.__esModule?Me(t,"default",{value:l,enumerable:!0}):t,l));var pe=(l,e,t)=>(mi(l,typeof e!="symbol"?e+"":e,t),t);var h=gi(Nr=>{"use strict";(function(l){function e(){}function t(){}var n=String.fromCharCode,i={}.toString,r=i.call(l.SharedArrayBuffer),c=i(),o=l.Uint8Array,s=o||Array,a=o?ArrayBuffer:s,u=a.isView||function(I){return I&&"length"in I},B=i.call(a.prototype);a=t.prototype;var w=l.TextEncoder,b=new(o?Uint16Array:s)(32);e.prototype.decode=function(I){if(!u(I)){var $=i.call(I);if($!==B&&$!==r&&$!==c)throw TypeError("Failed to execute 'decode' on 'TextDecoder': The provided value is not of type '(ArrayBuffer or ArrayBufferView)'");I=o?new s(I):I||[]}for(var N=$="",k=0,C=I.length|0,de=C-32|0,U,S,A=0,J=0,V,j=0,M=-1;k<C;){for(U=k<=de?32:C-k|0;j<U;k=k+1|0,j=j+1|0){switch(S=I[k]&255,S>>4){case 15:if(V=I[k=k+1|0]&255,V>>6!==2||247<S){k=k-1|0;break}A=(S&7)<<6|V&63,J=5,S=256;case 14:V=I[k=k+1|0]&255,A<<=6,A|=(S&15)<<6|V&63,J=V>>6===2?J+4|0:24,S=S+256&768;case 13:case 12:V=I[k=k+1|0]&255,A<<=6,A|=(S&31)<<6|V&63,J=J+7|0,k<C&&V>>6===2&&A>>J&&1114112>A?(S=A,A=A-65536|0,0<=A&&(M=(A>>10)+55296|0,S=(A&1023)+56320|0,31>j?(b[j]=M,j=j+1|0,M=-1):(V=M,M=S,S=V))):(S>>=8,k=k-S-1|0,S=65533),A=J=0,U=k<=de?32:C-k|0;default:b[j]=S;continue;case 11:case 10:case 9:case 8:}b[j]=65533}if(N+=n(b[0],b[1],b[2],b[3],b[4],b[5],b[6],b[7],b[8],b[9],b[10],b[11],b[12],b[13],b[14],b[15],b[16],b[17],b[18],b[19],b[20],b[21],b[22],b[23],b[24],b[25],b[26],b[27],b[28],b[29],b[30],b[31]),32>j&&(N=N.slice(0,j-32|0)),k<C){if(b[0]=M,j=~M>>>31,M=-1,N.length<$.length)continue}else M!==-1&&(N+=n(M));$+=N,N=""}return $},a.encode=function(I){I=I===void 0?"":""+I;var $=I.length|0,N=new s(($<<1)+8|0),k,C=0,de=!o;for(k=0;k<$;k=k+1|0,C=C+1|0){var U=I.charCodeAt(k)|0;if(127>=U)N[C]=U;else{if(2047>=U)N[C]=192|U>>6;else{e:{if(55296<=U)if(56319>=U){var S=I.charCodeAt(k=k+1|0)|0;if(56320<=S&&57343>=S){if(U=(U<<10)+S-56613888|0,65535<U){N[C]=240|U>>18,N[C=C+1|0]=128|U>>12&63,N[C=C+1|0]=128|U>>6&63,N[C=C+1|0]=128|U&63;continue}break e}U=65533}else 57343>=U&&(U=65533);!de&&k<<1<C&&k<<1<(C-7|0)&&(de=!0,S=new s(3*$),S.set(N),N=S)}N[C]=224|U>>12,N[C=C+1|0]=128|U>>6&63}N[C=C+1|0]=128|U&63}}return o?N.subarray(0,C):N.slice(0,C)},w||(l.TextDecoder=e,l.TextEncoder=t)})(""+void 0==typeof global?""+void 0==typeof globalThis?Nr:globalThis:global)});var Wc=g(h(),1);var tc=g(h(),1);var jo=g(h());var Xi=g(h());function Be(l){let e=typeof l;if(e=="object"){if(Array.isArray(l))return"array";if(l===null)return"null"}return e}function Sr(l){return l!==null&&typeof l=="object"&&!Array.isArray(l)}var Yi=g(h()),v="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".split(""),Ie=[];for(let l=0;l<v.length;l++)Ie[v[l].charCodeAt(0)]=l;Ie["-".charCodeAt(0)]=v.indexOf("+");Ie["_".charCodeAt(0)]=v.indexOf("/");function Te(l){let e=l.length*3/4;l[l.length-2]=="="?e-=2:l[l.length-1]=="="&&(e-=1);let t=new Uint8Array(e),n=0,i=0,r,c=0;for(let o=0;o<l.length;o++){if(r=Ie[l.charCodeAt(o)],r===void 0)switch(l[o]){case"=":i=0;case`
