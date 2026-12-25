@@ -1,10 +1,16 @@
 (function () {
   "use strict";
   var MAX_BODY = 2 * 1024 * 1024;
-  var MAX_CUES = 500;
+  var MAX_CUES = 120;
   var TARGET = "zh-CN";
 
+  var finished = false;
+  var watchdog = null;
+
   function finish(body) {
+    if (finished) return;
+    finished = true;
+    if (watchdog !== null) clearTimeout(watchdog);
     if (typeof body === "string") $done({ body: body });
     else $done();
   }
@@ -109,7 +115,7 @@
   function getOne(text, source) {
     var url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" +
       encodeURIComponent(source || "en") + "&tl=" + TARGET + "&dt=t&q=" + encodeURIComponent(text);
-    return $task.fetch({ url: url, method: "GET", timeout: 12000, headers: { "Accept": "application/json" } })
+    return $task.fetch({ url: url, method: "GET", timeout: 5000, headers: { "Accept": "application/json" } })
       .then(function (response) {
         if (!response || response.statusCode !== 200 || !response.body) return "";
         return parseGoogle(response.body);
@@ -196,7 +202,7 @@
       var url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" +
         encodeURIComponent(source || "en") + "&tl=" + TARGET + "&dt=t";
       return $task.fetch({
-        url: url, method: "POST", timeout: 12000,
+        url: url, method: "POST", timeout: 5000,
         headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "Accept": "application/json" },
         body: "q=" + encodeURIComponent(lines.join("\n"))
       }).then(function (response) {
@@ -264,6 +270,9 @@
       finish();
       return;
     }
+
+    // Always return the untouched captions before QX's script execution limit.
+    watchdog = setTimeout(function () { finish(original); }, 7500);
 
     var json = null;
     try { json = JSON.parse(original); } catch (_) {}
