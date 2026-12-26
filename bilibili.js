@@ -139,7 +139,7 @@
               const hasHome = data.bottom.some(isHome);
               const hasMine = data.bottom.some(isMine);
       
-              if (hasHome && hasMine) {
+              if (hasHome || hasMine) {
                 const filteredBottom = data.bottom.filter(item => isHome(item) || isMine(item));
                 if (filteredBottom.length !== data.bottom.length) {
                   data.bottom = filteredBottom;
