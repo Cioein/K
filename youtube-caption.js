@@ -157,6 +157,28 @@
     }).catch(function () { return ""; });
   }
 
+  function translateTransmart(texts, source) {
+    var payload = {
+      header: { fn: "auto_translation", session: "", client_key: "browser-chrome-118.0.0-Windows 10-9e6a2c0d-8d8f-4a5a-9c3d-123456789abc-" + Date.now() },
+      type: "plain", model_category: "normal", text_domain: "general",
+      source: { lang: source === "auto" ? "en" : source, text_list: texts },
+      target: { lang: "zh" }
+    };
+    return $task.fetch({
+      url: "https://transmart.qq.com/api/imt",
+      method: "POST",
+      timeout: 6000,
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify(payload)
+    }).then(function (response) {
+      console.log("[YT-Caption] transmart status=" + (response && response.statusCode) + " len=" + ((response && response.body) || "").length);
+      if (!response || response.statusCode !== 200 || !response.body) return null;
+      var data = JSON.parse(response.body);
+      var list = data && data.auto_translation;
+      return Array.isArray(list) && list.length === texts.length ? list : null;
+    }).catch(function () { return null; });
+  }
+
   function translateCues(cues, source) {
     var output = new Array(cues.length);
     var jobs = [];
@@ -188,7 +210,7 @@
     if (current.length) chunks.push(current);
     var cursor = 0;
     function worker() {
-      if (cursor >= chunks.length || rateLimited) return Promise.resolve();
+      if (cursor >= chunks.length) return Promise.resolve();
       var chunk = chunks[cursor++];
       var joined = chunk.map(function (job) { return job.text.replace(/\s+/g, " "); }).join("\n");
       return translateOne(joined, source).then(function (translated) {
@@ -200,7 +222,14 @@
           });
           return null;
         }
-        return null;
+        return translateTransmart(chunk.map(function (job) { return job.text.replace(/\s+/g, " "); }), source)
+          .then(function (list) {
+            if (!list) return;
+            chunk.forEach(function (job, idx) {
+              var value = String(list[idx] || "").trim();
+              if (value) { output[job.index] = value; writeCache(source, job.text, value); }
+            });
+          });
       }).then(worker);
     }
 
