@@ -20,12 +20,12 @@
         try { key = decodeURIComponent(rawKey.replace(/\+/g, " ")); }
         catch (_) { key = rawKey; }
         if (key === "tlang") {
-          parts[i] = "tlang=zh-Hans";
+          parts[i] = "";
           found = true;
         }
       }
-      if (!found) parts.push("tlang=zh-Hans");
-      $done({ path: pathname + "?" + parts.join("&") });
+      parts = parts.filter(function (part) { return part; });
+      $done(found ? { path: pathname + "?" + parts.join("&") } : {});
     } catch (_) {
       $done({});
     }
