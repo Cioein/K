@@ -171,6 +171,33 @@
               );
               changed = true;
             }
+          } else if (url.includes("/x/v2/view")) {
+            const adKeys = new Set(["cm", "ad", "ads", "ad_info", "adInfo", "pause_ad", "pauseAd", "player_ad", "cm_v2"]);
+            const stack = [data];
+            while (stack.length) {
+              const current = stack.pop();
+              if (!current || typeof current !== "object") continue;
+              if (Array.isArray(current)) {
+                for (let i = current.length - 1; i >= 0; i--) {
+                  const item = current[i];
+                  if (item && typeof item === "object" && (item.is_ad === 1 || item.is_ad === true || (item.cm && typeof item.cm === "object"))) {
+                    current.splice(i, 1);
+                    changed = true;
+                  } else if (item && typeof item === "object") {
+                    stack.push(item);
+                  }
+                }
+              } else {
+                for (const key of Object.keys(current)) {
+                  if (adKeys.has(key)) {
+                    delete current[key];
+                    changed = true;
+                  } else if (current[key] && typeof current[key] === "object") {
+                    stack.push(current[key]);
+                  }
+                }
+              }
+            }
           } else if (url.includes("/x/v2/feed/index")) {
             if (Array.isArray(data.items) && data.items.some(isAdCard)) {
               data.items = data.items.filter(item => !isAdCard(item));
