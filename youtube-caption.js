@@ -43,6 +43,7 @@
   var finished = false;
   var watchdog = null;
   var detectedSource = "";
+  var rateLimited = false;
   var original = ($response && typeof $response.body === "string") ? $response.body : "";
 
   function finish(body) {
@@ -141,7 +142,7 @@
   }
 
   function translateOne(text, source) {
-    var url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" +
+    var url = "https://translate.googleapis.com/translate_a/single?client=dict-chrome-ex&sl=" +
       encodeURIComponent(source) + "&tl=" + TARGET + "&dt=t&q=" + encodeURIComponent(text);
     return $task.fetch({
       url: url,
@@ -150,6 +151,7 @@
       headers: { "Accept": "application/json" }
     }).then(function (response) {
       console.log("[YT-Caption] fetch status=" + (response && response.statusCode) + " len=" + ((response && response.body) || "").length);
+      if (response && response.statusCode === 429) rateLimited = true;
       if (!response || response.statusCode !== 200 || !response.body) return "";
       return parseGoogle(response.body);
     }).catch(function () { return ""; });
@@ -186,7 +188,7 @@
     if (current.length) chunks.push(current);
     var cursor = 0;
     function worker() {
-      if (cursor >= chunks.length) return Promise.resolve();
+      if (cursor >= chunks.length || rateLimited) return Promise.resolve();
       var chunk = chunks[cursor++];
       var joined = chunk.map(function (job) { return job.text.replace(/\s+/g, " "); }).join("\n");
       return translateOne(joined, source).then(function (translated) {
@@ -198,16 +200,7 @@
           });
           return null;
         }
-        // line count mismatch: fall back to per-cue for this chunk
-        var chain = Promise.resolve();
-        chunk.forEach(function (job) {
-          chain = chain.then(function () {
-            return translateOne(job.text, source).then(function (value) {
-              if (value) { output[job.index] = value; writeCache(source, job.text, value); }
-            });
-          });
-        });
-        return chain;
+        return null;
       }).then(worker);
     }
 
