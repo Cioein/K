@@ -168,7 +168,7 @@
       url: "https://transmart.qq.com/api/imt",
       method: "POST",
       timeout: 6000,
-      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      headers: { "Content-Type": "application/json", "Accept": "application/json", "Referer": "https://transmart.qq.com/", "Origin": "https://transmart.qq.com", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/118.0.0.0 Safari/537.36" },
       body: JSON.stringify(payload)
     }).then(function (response) {
       console.log("[YT-Caption] transmart status=" + (response && response.statusCode) + " len=" + ((response && response.body) || "").length);
@@ -176,7 +176,7 @@
       var data = JSON.parse(response.body);
       var list = data && data.auto_translation;
       return Array.isArray(list) && list.length === texts.length ? list : null;
-    }).catch(function () { return null; });
+    }).catch(function (e) { console.log("[YT-Caption] transmart error " + String(e && e.message || e)); return null; });
   }
 
   function translateCues(cues, source) {
