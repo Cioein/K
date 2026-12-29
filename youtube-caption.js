@@ -146,9 +146,10 @@
     return $task.fetch({
       url: url,
       method: "GET",
-      timeout: 6500,
+      timeout: 5000,
       headers: { "Accept": "application/json" }
     }).then(function (response) {
+      console.log("[YT-Caption] fetch status=" + (response && response.statusCode) + " len=" + ((response && response.body) || "").length);
       if (!response || response.statusCode !== 200 || !response.body) return "";
       return parseGoogle(response.body);
     }).catch(function () { return ""; });
@@ -176,7 +177,13 @@
     }
 
     var chunks = [];
-    for (var c = 0; c < jobs.length; c += 40) chunks.push(jobs.slice(c, c + 40));
+    var current = [], currentLen = 0;
+    jobs.forEach(function (job) {
+      var len = job.text.length + 1;
+      if (current.length && currentLen + len > 4500) { chunks.push(current); current = []; currentLen = 0; }
+      current.push(job); currentLen += len;
+    });
+    if (current.length) chunks.push(current);
     var cursor = 0;
     function worker() {
       if (cursor >= chunks.length) return Promise.resolve();
@@ -205,7 +212,7 @@
     }
 
     var workers = [];
-    var count = Math.min(8, chunks.length);
+    var count = Math.min(16, chunks.length);
     for (var w = 0; w < count; w++) workers.push(worker());
     return Promise.all(workers).then(function () {
       for (var k = 0; k < output.length; k++) {
@@ -266,7 +273,7 @@
     if (!source) { console.log("[YT-Caption] skip translation: actual source track is Chinese"); finish(original); return; }
 
     // Keep the original caption body as a guaranteed fallback.
-    watchdog = setTimeout(function () { console.log("[YT-Caption] translation timeout; keep original captions"); finish(original); }, 28000);
+    watchdog = setTimeout(function () { console.log("[YT-Caption] translation timeout; keep original captions"); finish(original); }, 10000);
 
     var json = parseJson3(original);
     if (json) {
