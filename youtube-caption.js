@@ -176,7 +176,7 @@
       var data = JSON.parse(response.body);
       var list = data && data.auto_translation;
       return Array.isArray(list) && list.length === texts.length ? list : null;
-    }).catch(function (e) { console.log("[YT-Caption] transmart error " + String(e && e.message || e)); return null; });
+    }).catch(function (e) { console.log("[YT-Caption] transmart error " + JSON.stringify(e)); return null; });
   }
 
   function translateCues(cues, source) {
