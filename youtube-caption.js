@@ -37,7 +37,7 @@
   "use strict";
 
   var MAX_BODY = 2 * 1024 * 1024;
-  var MAX_CUES = 180;
+  var MAX_CUES = 2000;
   var TARGET = "zh-CN";
   var CACHE_TTL = 7 * 24 * 60 * 60 * 1000;
   var finished = false;
@@ -175,20 +175,37 @@
       }
     }
 
+    var chunks = [];
+    for (var c = 0; c < jobs.length; c += 40) chunks.push(jobs.slice(c, c + 40));
     var cursor = 0;
     function worker() {
-      if (cursor >= jobs.length) return Promise.resolve();
-      var job = jobs[cursor++];
-      return translateOne(job.text, source).then(function (translated) {
-        if (translated) {
-          output[job.index] = translated;
-          writeCache(source, job.text, translated);
+      if (cursor >= chunks.length) return Promise.resolve();
+      var chunk = chunks[cursor++];
+      var joined = chunk.map(function (job) { return job.text.replace(/\s+/g, " "); }).join("\n");
+      return translateOne(joined, source).then(function (translated) {
+        var lines = translated ? translated.split("\n") : [];
+        if (lines.length === chunk.length) {
+          chunk.forEach(function (job, idx) {
+            var value = lines[idx].trim();
+            if (value) { output[job.index] = value; writeCache(source, job.text, value); }
+          });
+          return null;
         }
+        // line count mismatch: fall back to per-cue for this chunk
+        var chain = Promise.resolve();
+        chunk.forEach(function (job) {
+          chain = chain.then(function () {
+            return translateOne(job.text, source).then(function (value) {
+              if (value) { output[job.index] = value; writeCache(source, job.text, value); }
+            });
+          });
+        });
+        return chain;
       }).then(worker);
     }
 
     var workers = [];
-    var count = Math.min(16, jobs.length);
+    var count = Math.min(8, chunks.length);
     for (var w = 0; w < count; w++) workers.push(worker());
     return Promise.all(workers).then(function () {
       for (var k = 0; k < output.length; k++) {
@@ -242,12 +259,14 @@
 
   try {
     if (!original || original.length > MAX_BODY) { console.log("[YT-Caption] stop: empty or oversized body length=" + original.length); finish(original); return; }
+    var cjk = (original.match(/[\u4e00-\u9fff]/g) || []).length;
+    if (cjk > 20 && cjk > original.length * 0.02) { console.log("[YT-Caption] body already Chinese, skip"); finish(original); return; }
     var source = getSource();
     detectedSource = source;
     if (!source) { console.log("[YT-Caption] skip translation: actual source track is Chinese"); finish(original); return; }
 
     // Keep the original caption body as a guaranteed fallback.
-    watchdog = setTimeout(function () { console.log("[YT-Caption] translation timeout; keep original captions"); finish(original); }, 18000);
+    watchdog = setTimeout(function () { console.log("[YT-Caption] translation timeout; keep original captions"); finish(original); }, 28000);
 
     var json = parseJson3(original);
     if (json) {
