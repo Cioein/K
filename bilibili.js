@@ -216,7 +216,11 @@
           }
       
           if (type === "small_cover_v10" && goto === "game") return true;
-          if (type === "cm_double_v9" && goto === "ad_inline_av") return true;
+          if (type === "cm_double_v9") return true;
+          if (typeof goto === "string" && (goto.startsWith("ad_") || ["mall", "shop", "game", "banner"].includes(goto))) return true;
+          if (type === "banner_v8" || type === "banner_v9") return true;
+          if (item.args && item.args.up_name === "会员购") return true;
+          if (typeof item.title === "string" && item.title.includes("会员购") && goto !== "av") return true;
       
           return false;
         }
