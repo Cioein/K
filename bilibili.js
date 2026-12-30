@@ -108,45 +108,31 @@
               changed = true;
             }
           } else if (url.includes("/resource/show/tab/v2")) {
-            const tabText = item => item && typeof item === "object"
-              ? [item.name, item.title, item.tab_name, item.tabName, item.label]
-                  .filter(value => typeof value === "string")
-                  .map(value => value.trim())
-              : [];
-
-            if (Array.isArray(data.tab)) {
-              const allowedTabs = data.tab.filter(item =>
-                tabText(item).some(value => value === "推荐" || value === "热门")
+            if (Array.isArray(data.tab) && data.tab.some(item =>
+              !item || !["推荐", "热门"].includes(item.name)
+            )) {
+              data.tab = data.tab.filter(item =>
+                item && ["推荐", "热门"].includes(item.name)
               );
-              if (allowedTabs.length && allowedTabs.length !== data.tab.length) {
-                data.tab = allowedTabs;
-                changed = true;
-                changed = fixPos(data.tab) || changed;
-              }
+              changed = true;
+              changed = fixPos(data.tab) || changed;
             }
-
-            if (Array.isArray(data.top)) {
-              const filteredTop = data.top.filter(item =>
-                !tabText(item).includes("游戏中心")
-              );
-              if (filteredTop.length !== data.top.length) {
-                data.top = filteredTop;
-                changed = true;
-                changed = fixPos(data.top) || changed;
-              }
+      
+            if (Array.isArray(data.top) && data.top.some(item => item && item.name === "游戏中心")) {
+              data.top = data.top.filter(item => !item || item.name !== "游戏中心");
+              changed = true;
+              changed = fixPos(data.top) || changed;
             }
       
             if (Array.isArray(data.bottom)) {
               const isHome = item => item && typeof item === "object" && (
-                tabText(item).includes("首页") ||
+                item.name === "首页" ||
                 item.tab_id === "home" ||
-                item.tabId === "home" ||
                 item.uri === "bilibili://main/home/"
               );
               const isMine = item => item && typeof item === "object" && (
-                tabText(item).includes("我的") ||
+                item.name === "我的" ||
                 item.tab_id === "我的Bottom" ||
-                item.tabId === "我的Bottom" ||
                 item.uri === "bilibili://user_center/"
               );
       
@@ -193,10 +179,6 @@
       
           const type = item.card_type;
           const goto = item.card_goto;
-
-          if (item.is_ad === 1 || item.is_ad === true || item.is_ad_loc === 1) return true;
-          if (item.ad_info && typeof item.ad_info === "object") return true;
-          if (item.adInfo && typeof item.adInfo === "object") return true;
       
           if (type === "banner_v8" && goto === "banner") return true;
       
@@ -216,11 +198,7 @@
           }
       
           if (type === "small_cover_v10" && goto === "game") return true;
-          if (type === "cm_double_v9") return true;
-          if (typeof goto === "string" && (goto.startsWith("ad_") || ["mall", "shop", "game", "banner"].includes(goto))) return true;
-          if (type === "banner_v8" || type === "banner_v9") return true;
-          if (item.args && item.args.up_name === "会员购") return true;
-          if (typeof item.title === "string" && item.title.includes("会员购") && goto !== "av") return true;
+          if (type === "cm_double_v9" && goto === "ad_inline_av") return true;
       
           return false;
         }
