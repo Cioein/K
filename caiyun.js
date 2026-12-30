@@ -1,30 +1,33 @@
-const url = $request.url || "";
-const raw = $response.body;
+const url = ($request && $request.url) || "";
+const raw = $response && $response.body;
 
-function done(body) {
-  $done({ body: JSON.stringify(body) });
-}
-
-if (/\/activity(?:\?|$)/.test(url) && raw && raw.length <= 5 * 1024 * 1024) {
+if (typeof raw !== "string" || !raw || raw.length > 5 * 1024 * 1024) {
+  $done({});
+} else if (/\/activity(?:\?|$)/.test(url) || /\/config\/cypage(?:\/|\?|$)/.test(url)) {
   try {
     const data = JSON.parse(raw);
-    if (data && typeof data === "object" && !Array.isArray(data)) {
-      done({ status: data.status || "ok", activities: [] });
-    } else {
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
       $done({});
-    }
-  } catch (_) {
-    $done({});
-  }
-} else if (/\/config\/cypage(?:\/|\?|$)/.test(url) && raw && raw.length <= 5 * 1024 * 1024) {
-  try {
-    const data = JSON.parse(raw);
-    if (data && typeof data === "object" && !Array.isArray(data)) {
-      if (Array.isArray(data.popups)) data.popups = [];
-      if (Array.isArray(data.actions)) data.actions = [];
-      done(data);
     } else {
-      $done({});
+      let changed = false;
+
+      if (/\/activity(?:\?|$)/.test(url)) {
+        if (!Array.isArray(data.activities) || data.activities.length !== 0) {
+          data.activities = [];
+          changed = true;
+        }
+      } else {
+        if (Array.isArray(data.popups) && data.popups.length) {
+          data.popups = [];
+          changed = true;
+        }
+        if (Array.isArray(data.actions) && data.actions.length) {
+          data.actions = [];
+          changed = true;
+        }
+      }
+
+      $done(changed ? { body: JSON.stringify(data) } : {});
     }
   } catch (_) {
     $done({});
