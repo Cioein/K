@@ -3,7 +3,7 @@
   const url = ($request && $request.url) || "";
   const body = $response && $response.body;
   if (typeof body !== "string") return $done({});
-  if (/\/api\.369cx\.cn\/v\d+\/Splash\/GetSplashAd(?:\?|$)/i.test(url)) {
+  if (/^https?:\/\/api\.369cx\.cn\/v\d+\/Splash\/GetSplashAd(?:[?#]|$)/i.test(url)) {
     return $done({ body: "{}" });
   }
   if (/\/amdc\/mobileDispatch(?:\?|$)/i.test(url)) {
