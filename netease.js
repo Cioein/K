@@ -51,7 +51,10 @@
           if (block && block.showType === "BANNER" && block.extInfo &&
               Array.isArray(block.extInfo.banners)) {
             block.extInfo.banners = filterAds(block.extInfo.banners);
-            return block.extInfo.banners.length > 0;
+            if (block.extInfo.banners.length === 0) {
+              changed = true;
+              return false;
+            }
           }
           return true;
         });
