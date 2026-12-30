@@ -171,6 +171,25 @@
               );
               changed = true;
             }
+          } else if (url.includes("/x/v2/view")) {
+            const adKeys = ["cm", "ad", "ads", "ad_info", "adInfo", "pause_ad", "pauseAd", "player_ad", "cm_v2", "under_player", "banner_ad"];
+            const clean = (o, depth) => {
+              if (!o || typeof o !== "object" || depth > 6) return;
+              if (Array.isArray(o)) {
+                for (let i = o.length - 1; i >= 0; i--) {
+                  const it = o[i];
+                  if (it && typeof it === "object" && (it.ad_info || it.cm || it.is_ad === 1 || (typeof it.card_goto === "string" && it.card_goto.startsWith("ad_")))) {
+                    o.splice(i, 1); changed = true;
+                  } else clean(it, depth + 1);
+                }
+                return;
+              }
+              for (const k of Object.keys(o)) {
+                if (adKeys.includes(k)) { delete o[k]; changed = true; }
+                else clean(o[k], depth + 1);
+              }
+            };
+            clean(data, 0);
           } else if (url.includes("/x/v2/feed/index")) {
             if (Array.isArray(data.items) && data.items.some(isAdCard)) {
               data.items = data.items.filter(item => !isAdCard(item));
