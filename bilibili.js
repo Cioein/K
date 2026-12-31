@@ -102,7 +102,32 @@
       
           let changed = false;
       
-          if (url.includes("/x/v2/splash/")) {
+          if (url.includes("/x/v2/view")) {
+            if (Object.prototype.hasOwnProperty.call(data, "cms")) {
+              delete data.cms;
+              changed = true;
+            }
+
+            for (const key of ["activityUrl", "reqUser", "specialCell", "refreshSpecialCell"]) {
+              if (Object.prototype.hasOwnProperty.call(data, key)) {
+                delete data[key];
+                changed = true;
+              }
+            }
+
+            if (Array.isArray(data.relates)) {
+              const filteredRelates = data.relates.filter(item =>
+                item &&
+                typeof item === "object" &&
+                !item.is_ad &&
+                Object.prototype.hasOwnProperty.call(item, "aid")
+              );
+              if (filteredRelates.length !== data.relates.length) {
+                data.relates = filteredRelates;
+                changed = true;
+              }
+            }
+          } else if (url.includes("/x/v2/splash/")) {
             if (data.show && typeof data.show === "object") {
               delete data.show;
               changed = true;
