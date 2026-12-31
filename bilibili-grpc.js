@@ -34,6 +34,7 @@ try {
   if (bytes.length > 5 && bytes[0] === 0) { const l = (bytes[1]<<24)|(bytes[2]<<16)|(bytes[3]<<8)|bytes[4]; if (l > 0 && l <= bytes.length - 5) payload = bytes.subarray(5, 5 + l); }
   const out = [];
   const ok = scan(payload, 0, "", out);
+  console.log("[BiliView] status=" + $response.statusCode + " headers=" + JSON.stringify($response.headers) + " bodyType=" + typeof $response.body + " bodyLen=" + (($response.body||"").length) + " bytesType=" + typeof $response.bodyBytes + " bytesLen=" + (($response.bodyBytes||{}).byteLength));
   console.log("[BiliView] len=" + bytes.length + " payload=" + payload.length + " ok=" + ok);
   for (let i = 0; i < out.length; i += 40) console.log("[BiliView] " + out.slice(i, i + 40).join(" | "));
 } catch (e) { console.log("[BiliView] err " + e); }
